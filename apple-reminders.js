@@ -1,4 +1,6 @@
-// Embedded verbatim in main.js. Plugin-originated, dated actionable calendar entries are linked.
+// Embedded verbatim in main.js. Two-list colored & bidirectional Apple Reminders sync:
+// - Blue list: long-term project tasks
+// - Orange list: quick todos & dated AI tasks + Apple-created items imported as quick todos
 function getLrpAppleReminderRows(plugin, state) {
   const rows=[];
   for(const project of plugin.settings.projects || []) {
@@ -12,22 +14,55 @@ function getLrpAppleReminderRows(plugin, state) {
       const key=JSON.stringify([project.id,owner.id,entry._lrpSubId || null]);
       const link=state.links[key];
       const completed=entry._lrpSubId ? Boolean(actual.completed) : isLrpTaskComplete(actual,tasks);
-      // Do not flood Reminders with historical completed demo/project entries on first connection.
       if(completed && !link)continue;
-      rows.push({key,projectId:project.id,ownerId:owner.id,subId:entry._lrpSubId || null,
-        title:String(actual.title || '未命名子任务'),date,completed,
+      rows.push({key,bucket:'project',projectId:project.id,ownerId:owner.id,subId:entry._lrpSubId || null,
+        title:String(actual.title || '未命名子任务'),date,time:null,completed,
         notes:`项目：${project.name}\n所属任务：${owner.title || ''}${actual.description ? `\n\n${actual.description}` : ''}`,
-        reminderId:link?.reminderId || null,lastCompleted:typeof link?.completed==='boolean'?link.completed:null});
+        reminderId:link?.reminderId || null,
+        lastCompleted:typeof link?.completed==='boolean'?link.completed:null,
+        lastTitle:typeof link?.title==='string'?link.title:null,
+        lastDate:typeof link?.date==='string'?link.date:null,
+        lastTime:typeof link?.time==='string'?link.time:null});
     }
+  }
+  const dispatch=plugin.lrpDispatch;
+  const aiIds=new Set(dispatch?.rows.ai.map(row=>row.id) || []);
+  if (!dispatch?.errors.quick) for (const todo of dispatch?.rows.quick || []) {
+    if (aiIds.has(todo.id) || !lrpValidDispatchDate(todo.scheduledDate)) continue;
+    const key=JSON.stringify(["quick-todo",todo.id]);
+    const link=state.links[key];
+    const completed=Boolean(todo.completed);
+    if(completed && !link)continue;
+    rows.push({key,bucket:'short',quickId:todo.id,title:todo.title,date:todo.scheduledDate,
+      time:lrpValidDispatchTime(todo.reminderTime)?todo.reminderTime:null,completed,notes:"轻待办",
+      reminderId:link?.reminderId || null,
+      lastCompleted:typeof link?.completed==="boolean"?link.completed:null,
+      lastTitle:typeof link?.title==="string"?link.title:null,
+      lastDate:typeof link?.date==="string"?link.date:null,
+      lastTime:typeof link?.time==="string"?link.time:null});
+  }
+  if (!dispatch?.errors.ai) for (const ai of dispatch?.rows.ai || []) {
+    if (!lrpValidDispatchDate(ai.scheduledDate)) continue;
+    const key=JSON.stringify(["ai-task",ai.id]);
+    const link=state.links[key];
+    const completed=ai.status==="done";
+    if(completed && !link)continue;
+    const assigneeLabel=ai.assignee==="codex"?"Codex":ai.assignee==="antigravity"?"Antigravity":"AI 任务";
+    rows.push({key,bucket:'short',aiId:ai.id,title:ai.title,date:ai.scheduledDate,
+      time:null,completed,notes:`AI 任务（${assigneeLabel}）${ai.prompt ? `\n\n${ai.prompt}` : ''}`,
+      reminderId:link?.reminderId || null,
+      lastCompleted:typeof link?.completed==="boolean"?link.completed:null,
+      lastTitle:typeof link?.title==="string"?link.title:null,
+      lastDate:typeof link?.date==="string"?link.date:null,
+      lastTime:null});
   }
   return rows;
 }
-// A local change since the last acknowledged sync wins; otherwise pull Apple's checkbox.
 function resolveLrpAppleCompletion(local, previous, remote) {
   return typeof previous!=='boolean' || local!==previous ? local : remote;
 }
 function getLrpAppleRowFingerprint(row) {
-  return row ? JSON.stringify([row.key,row.title,row.date,row.notes,row.completed]) : null;
+  return row ? JSON.stringify([row.key,row.title,row.date,row.time || null,row.notes,row.completed]) : null;
 }
 class LrpAppleRemindersSync {
   constructor(plugin) {this.plugin=plugin;this.stopped=false;this.status='尚未连接';}
@@ -61,7 +96,7 @@ class LrpAppleRemindersSync {
     if(this.running || this.connecting || this.stopped)return;
     this.connecting=true;
     try {
-      await this.saveState(); // Persist namespace BEFORE any remote creation.
+      await this.saveState();
       this.status='正在请求苹果提醒事项权限…';
       await this.invoke({action:'authorize'});
       this.state.enabled=true;await this.saveState();
@@ -88,7 +123,6 @@ class LrpAppleRemindersSync {
     let child;
     try {
       await this.fs.writeFile(input,JSON.stringify(request),{mode:0o600});
-      // Launch as its own app so macOS can show permission for this named helper.
       child=require('child_process').spawn('/usr/bin/open',['-W','-n',app,'--args',input,output],{stdio:'ignore'});
       let launchError=null,exited=false;
       child.on('error',error=>{launchError=error;});child.on('exit',()=>{exited=true;});
@@ -106,7 +140,6 @@ class LrpAppleRemindersSync {
       }
       throw new Error('等待苹果授权或同步超时，请重试。');
     } finally {
-      // open -W owns only its launcher; it is safe to release it after reading the response.
       child?.kill();await this.fs.rm(work,{recursive:true,force:true});
     }
   }
@@ -121,40 +154,107 @@ class LrpAppleRemindersSync {
   }
   async synchronize() {
     this.status='正在同步…';
+    await this.plugin.lrpDispatch?.refresh();
     const rows=getLrpAppleReminderRows(this.plugin,this.state);
+    const shortListName=`long-range-planner · 轻待办与AI · ${this.state.namespace.slice(0,6)}`;
     const response=await this.invoke({action:'sync',namespace:this.state.namespace,
       listName:`long-range-planner · ${this.plugin.app.vault.getName()} · ${this.state.namespace.slice(0,6)}`,
-      calendarId:this.state.calendarId || null,rows});
+      calendarId:this.state.calendarId || null,
+      shortListName,
+      shortCalendarId:this.state.shortCalendarId || null,
+      rows});
+    if(this.stopped)return;
+    await this.plugin.lrpDispatch?.refresh();
     if(this.stopped)return;
     this.state.calendarId=response.calendarId || this.state.calendarId;
+    this.state.shortCalendarId=response.shortCalendarId || this.state.shortCalendarId;
     const sent=new Map(rows.map(row=>[row.key,row]));
-    let imported=0,issues=[];
+    let updatedCount=0,createdCount=0,issues=[];
     for(const result of response.rows || []) {
       const row=sent.get(result.key);if(!row)continue;
       if(result.error){issues.push(result.error);continue;}
       if(typeof result.completed!=='boolean' || !result.reminderId){issues.push('苹果返回的关联记录不完整');continue;}
+      const nextTitle=typeof result.title==='string' && result.title.trim() ? result.title.trim() : row.title;
+      const nextDate=typeof result.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : row.date;
+      const nextTime=typeof result.time==='string' && /^\d{2}:\d{2}$/.test(result.time) ? result.time : null;
       const latest=getLrpAppleReminderRows(this.plugin,this.state).find(item=>item.key===row.key);
       if(getLrpAppleRowFingerprint(latest)!==getLrpAppleRowFingerprint(row)) {
-        // Preserve the remote baseline, but never apply a stale response over an in-flight local edit.
-        this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed};
+        this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
         this.again=true;continue;
       }
-      if(row.completed!==result.completed) {
-        try {await this.applyCompletion(row,result.completed);imported++;}
-        catch(error) {issues.push(error.message);continue;} // Keep old baseline so inbound change retries.
+      const changed = row.completed!==result.completed || row.title!==nextTitle || row.date!==nextDate || (row.quickId && (row.time || null)!==nextTime);
+      if(changed) {
+        try {await this.applyRemoteUpdate(row,{completed:result.completed,title:nextTitle,date:nextDate,time:nextTime});updatedCount++;}
+        catch(error) {issues.push(error.message);continue;}
       }
-      this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed};
+      this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
     }
+
+    // Import newly created Apple reminders as Obsidian quick todos and claim them with markers
+    const createdList=response.created || [];
+    if(createdList.length && this.plugin.lrpDispatch && !this.plugin.lrpDispatch.errors.quick) {
+      const claims=[];
+      for(const item of createdList) {
+        try {
+          const newId=crypto.randomUUID();
+          const title=String(item.title || '未命名待办').trim();
+          const scheduledDate=lrpValidDispatchDate(item.date) ? item.date : null;
+          const reminderTime=lrpValidDispatchTime(item.time) ? item.time : null;
+          const completed=Boolean(item.completed);
+          await this.plugin.lrpDispatch.add("quick",title,{id:newId,scheduledDate,reminderTime,completed});
+          const key=JSON.stringify(["quick-todo",newId]);
+          claims.push({key,reminderId:item.reminderId});
+          this.state.links[key]={reminderId:item.reminderId,completed,title,date:scheduledDate,time:reminderTime};
+          createdCount++;
+        } catch(error) {
+          issues.push(`导入新建待办失败：${error.message}`);
+        }
+      }
+      if(claims.length) {
+        try {
+          await this.invoke({action:'claim',namespace:this.state.namespace,
+            shortListName,shortCalendarId:this.state.shortCalendarId || null,claims});
+        } catch(error) {
+          issues.push(`标记新导入待办失败：${error.message}`);
+        }
+      }
+    }
+
     await this.saveState();
-    this.status=issues.length ? `已同步，${issues.length} 项需处理：${issues[0]}` : `已同步 ${rows.length} 个子任务${imported ? ` · 回传 ${imported} 项完成状态` : ''}`;
+    const parts=[`已同步 ${rows.length} 项`];
+    if(updatedCount)parts.push(`回传 ${updatedCount} 项修改`);
+    if(createdCount)parts.push(`导入 ${createdCount} 项新建轻待办`);
+    this.status=issues.length ? `已同步，${issues.length} 项需处理：${issues[0]}` : parts.join(' · ');
     this.lastSync=new Date().toLocaleTimeString();
   }
-  async applyCompletion(row,completed) {
+  async applyRemoteUpdate(row,update) {
     const root=this.plugin,store=root.taskStore;
+    const {completed,title,date,time}=update;
+    if (row.quickId) {
+      const dispatch=root.lrpDispatch;
+      const todo=dispatch.rows.quick.find(item=>item.id===row.quickId);
+      const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
+      if (!todo || getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row)) {
+        throw new Error("轻待办已变化，等待下次同步");
+      }
+      const changes={completed,title,scheduledDate:date,reminderTime:time};
+      await dispatch.patch("quick",todo,changes,["title","scheduledDate","reminderTime","completed"]);
+      return;
+    }
+    if (row.aiId) {
+      const dispatch=root.lrpDispatch;
+      const ai=dispatch.rows.ai.find(item=>item.id===row.aiId);
+      const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
+      if (!ai || getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row)) {
+        throw new Error("AI 任务已变化，等待下次同步");
+      }
+      const nextStatus=completed?"done":(ai.status==="done"?"queued":ai.status);
+      await dispatch.patch("ai",ai,{title,scheduledDate:date,status:nextStatus},["title","scheduledDate","status"]);
+      return;
+    }
     const tasks=store.getAllForProject(row.projectId);
     const owner=tasks.find(task=>task.id===row.ownerId);
     if(!owner)throw new Error('任务已变化，等待下次同步');
-    // Detect edits from another window/device before any inbound file write.
     const disk=await store.readProjectFile(row.projectId);
     if(!disk)throw new Error('任务文件无法读取，已保留原数据');
     applyLrpProgress(disk);
@@ -162,8 +262,6 @@ class LrpAppleRemindersSync {
     const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
     if(getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row))throw new Error('任务正在编辑，等待下次同步');
     const scope=createLrpProjectScope(root,row.projectId);
-    // Stage canonical progress/scoring changes privately. A failed disk write must not
-    // leave the live checkbox changed and accidentally acknowledge a failed import.
     const original=JSON.stringify(tasks),staged=JSON.parse(original);
     scope.settings={...root.settings,activeProjectId:row.projectId,showAllProjects:false,projects:scope.settings.projects.map(project=>({...project}))};
     scope.taskStore.tasksByProject={...store.tasksByProject,[row.projectId]:staged};
@@ -172,9 +270,9 @@ class LrpAppleRemindersSync {
     scope.taskStore.writeProjectFile=async()=>{};
     if(row.subId) {
       if(!owner.subtasks?.some(sub=>sub.id===row.subId))throw new Error('子任务已变化');
-      await scope.taskStore.updateTask(owner.id,{subtasks:owner.subtasks.map(sub=>sub.id===row.subId ? {...sub,completed} : sub)},{deferReviewDialog:true});
+      await scope.taskStore.updateTask(owner.id,{subtasks:owner.subtasks.map(sub=>sub.id===row.subId ? {...sub,completed,title,dueDate:date} : sub)},{deferReviewDialog:true});
     } else {
-      const partial={completed,status:completed?'Completed':owner.status==='Completed'?'Not Started':owner.status || 'Not Started'};
+      const partial={completed,title,dueDate:date,status:completed?'Completed':owner.status==='Completed'?'Not Started':owner.status || 'Not Started'};
       if(!completed)partial.percentComplete=0;
       await scope.taskStore.updateTask(owner.id,partial,{deferReviewDialog:true});
     }
@@ -201,8 +299,6 @@ function renderLrpAppleRemindersSettings(container,plugin) {
     .addButton(button=>button.setButtonText('暂停同步').onClick(async()=>{
       if(sync?.state)await sync.pause();plugin.settingTab?.display();
     }));
-  // Generic help descriptions are intentionally stripped elsewhere in this plugin.
-  // Connection state is actionable feedback and must remain visible.
   const status=setting.infoEl.createDiv({cls:'lrp-apple-sync-status',text:sync?.status || '连接程序尚未就绪',attr:{role:'status'}});
   status.style.color='var(--text-muted)';status.style.fontSize='var(--font-ui-smaller)';
   if(sync)sync.statusElement=status;

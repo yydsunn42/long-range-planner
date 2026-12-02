@@ -62,8 +62,9 @@ async function renderLrpTimelineV2(view) {
   const wrapper=view.containerEl.createDiv('lrp-timeline-v2-wrapper');
   renderPlannerHeader(wrapper,plugin,{active:'gantt',hideAddTask:true,onProjectChange:()=>view.render()});
   const all=Boolean(plugin.settings.showAllProjects);
-  wrapper.createEl('h3',{text:all?'全部项目 · 项目时间跨度':'周分组 · 任务'});
-  const controls=wrapper.createDiv('lrp-time-controls');
+  const head=wrapper.createDiv('lrp-time-head');
+  head.createEl('h3',{text:all?'全部项目 · 项目时间跨度':'周分组 · 任务'});
+  const controls=head.createDiv('lrp-time-controls');
   const state=view.lrpTimelineState || (view.lrpTimelineState={dayWidth:18,scroll:0,collapsed:new Set(),scope:null});
   const scope=all?'all':plugin.settings.activeProjectId;
   const locateCurrent=Boolean(view.lrpTimelineLocateCurrent || state.scope!==scope);

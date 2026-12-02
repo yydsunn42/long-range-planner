@@ -9,7 +9,7 @@ const sandbox = {
   module: {exports: {}}, console,
   crypto: require('node:crypto').webcrypto,
 };
-vm.runInNewContext(source + '\nthis.check = {getLrpDependencyConnection,refreshLrpDateStatus,bindLrpBoardSubtaskPreview,getLrpPreviewTaskContext,renderLrpPreviewTaskContext,captureLrpViewState,restoreLrpViewState,installLrpViewState,applyLrpModalExperience,getLrpProjectGroups,getLrpProjectGroupId,sortLrpGroupedProjects,saveLrpProjectGroup,renderLrpGroupedProjectPicker,buildLrpGroupedProjectFinder,LrpManageProjectsModal,getLrpPinnedFingerprint,LrpProjectReviewModal,saveLrpProjectReview,renderLrpProjectReview,getLrpScoreAnalysisRows,renderLrpDetailedScoreAnalysis,getLrpCostAnalysis,formatLrpCostDifference,saveLrpCostNote,LrpCostAnalysisModal,renderLrpCostDashboardSection,setupLrpPinnedSections,saveLrpTaskCosts,LrpTaskCostModal,renderLrpEditableCostCell,LrpScoreAnalysisModal,getLrpBucketNumber,getLrpNextBucketNumber,getLrpBucketCalendar,getLrpBucketTaskDefaults,getLrpBucketMoveDefaults,saveLrpBucketSchedule,LrpBucketScheduleModal,getLrpEntryReview,isLrpAssessmentTask,addLrpAssessmentTask,renderLrpAssessmentColumn,getLrpLargeTaskScores,renderLrpBoardScore,renderLrpScoreAnalysis,getLrpScoringSettings,validateLrpScoringSettings,getLrpSubtaskReviewEntries,getLrpProjectScores,prepareLrpSubtaskReviews,saveLrpSubtaskScore,enqueueLrpSubtaskReviews,addLrpScoringSettingsEditor,renderLrpProjectScores,LrpSubtaskScoreModal,getLrpProjectBriefText,formatLrpProjectDuration,renderLrpProjectOverview,saveLrpProjectOverview,createLrpProject,getWeekDates,toDateStr,MyDayView,GanttView,BoardView,TaskDetailView,DEFAULT_SETTINGS,KPI_DEFINITIONS,makePersonalBucket,LRP_BUCKET_PALETTE,getBoardPageSize,clampBoardStart,ensureProjectCalendarColors,getProjectCalendarColor,isUrgentPriority,bucketColorsAreSimilar,chooseBucketColor,getBoardLayout,createPersonalTag,lrpText,LRP_FUNCTION_HELP,addLrpHelpDisclosure,getLrpDetailGroup,groupLrpTaskDetails,TaskStore,getVisibleLrpProjects,openLrpProjectFromHeading,createLrpSubtaskDraft,getLrpProjectTags,getLrpTaskTagIds,LrpProjectTagModal,addLrpBoardProjectFilters,createLrpProjectFinder,deleteLrpProjects,LrpDeleteProjectsModal,createLrpProjectScope,calculateLrpProgress,applyLrpProgress,createLrpEmbeddedLeaf,clearLrpLeakedViewContainers,getLrpSubtaskSummary,getLrpPortfolio,getLrpTimelineRange,getLrpWeekInfo,getLrpHiddenProjectFolderCss,getLrpSoftTimelineColor,getLrpDayEntries,getLrpTimelineTree,flattenLrpTimelineTree,getLrpCalendarTasks,getLrpTaskTarget,updateLrpCalendarTask,getLrpPreviewPosition,DependencyGraphView,matchesLrpDependencyProject,getLrpDependencyLayout,getLrpDependencyPath,getLrpPortfolioRules,getLrpTaskDisplayStatus,isLrpTaskComplete,getLrpTaskState,getLrpProjectState,matchesLrpTaskStatus,matchesLrpProjectStatus,DashboardView,renderLrpPredecessorLinks,getLrpTaskCategory,matchesLrpTaskCategory,saveLrpPlanningDecision,updateLrpWeekLabels,formatLrpWeek,getLrpTaskSchedule,getLrpWeekDates,getLrpCompletionWeekUpdate,compareLrpScheduledTasks,renderLrpPortfolioTable,renderLrpPortfolioTimeline,GridView};', sandbox);
+vm.runInNewContext(source + '\nthis.check = {getLrpDependencyConnection,refreshLrpDateStatus,bindLrpBoardSubtaskPreview,getLrpPreviewTaskContext,renderLrpPreviewTaskContext,captureLrpViewState,restoreLrpViewState,installLrpViewState,applyLrpModalExperience,getLrpProjectGroups,getLrpProjectGroupId,sortLrpGroupedProjects,saveLrpProjectGroup,renderLrpGroupedProjectPicker,buildLrpGroupedProjectFinder,LrpManageProjectsModal,getLrpPinnedFingerprint,LrpProjectReviewModal,saveLrpProjectReview,renderLrpProjectReview,getLrpScoreAnalysisRows,renderLrpDetailedScoreAnalysis,getLrpCostAnalysis,formatLrpCostDifference,saveLrpCostNote,LrpCostAnalysisModal,renderLrpCostDashboardSection,setupLrpPinnedSections,saveLrpTaskCosts,LrpTaskCostModal,renderLrpEditableCostCell,LrpScoreAnalysisModal,getLrpBucketNumber,getLrpNextBucketNumber,getLrpBucketCalendar,getLrpBucketTaskDefaults,getLrpBucketMoveDefaults,saveLrpBucketSchedule,LrpBucketScheduleModal,getLrpEntryReview,isLrpAssessmentTask,addLrpAssessmentTask,renderLrpAssessmentColumn,getLrpLargeTaskScores,renderLrpBoardScore,renderLrpScoreAnalysis,getLrpScoringSettings,validateLrpScoringSettings,getLrpSubtaskReviewEntries,getLrpProjectScores,prepareLrpSubtaskReviews,saveLrpSubtaskScore,enqueueLrpSubtaskReviews,addLrpScoringSettingsEditor,renderLrpProjectScores,LrpSubtaskScoreModal,getLrpProjectBriefText,formatLrpProjectDuration,renderLrpProjectOverview,saveLrpProjectOverview,createLrpProject,getWeekDates,toDateStr,MyDayView,GanttView,BoardView,TaskDetailView,DEFAULT_SETTINGS,KPI_DEFINITIONS,makePersonalBucket,LRP_BUCKET_PALETTE,getBoardPageSize,clampBoardStart,ensureProjectCalendarColors,getProjectCalendarColor,isUrgentPriority,bucketColorsAreSimilar,chooseBucketColor,getLrpBoardWeekColors,LRP_PROJECT_COLORS,getBoardLayout,createPersonalTag,lrpText,LRP_FUNCTION_HELP,addLrpHelpDisclosure,getLrpDetailGroup,groupLrpTaskDetails,TaskStore,getVisibleLrpProjects,openLrpProjectFromHeading,createLrpSubtaskDraft,getLrpProjectTags,getLrpTaskTagIds,LrpProjectTagModal,addLrpBoardProjectFilters,createLrpProjectFinder,deleteLrpProjects,LrpDeleteProjectsModal,createLrpProjectScope,calculateLrpProgress,applyLrpProgress,createLrpEmbeddedLeaf,clearLrpLeakedViewContainers,getLrpSubtaskSummary,getLrpPortfolio,getLrpTimelineRange,getLrpWeekInfo,getLrpHiddenProjectFolderCss,getLrpSoftTimelineColor,getLrpDayEntries,getLrpTimelineTree,flattenLrpTimelineTree,getLrpCalendarTasks,getLrpTaskTarget,updateLrpCalendarTask,getLrpPreviewPosition,DependencyGraphView,matchesLrpDependencyProject,getLrpDependencyLayout,getLrpDependencyPath,getLrpPortfolioRules,getLrpTaskDisplayStatus,isLrpTaskComplete,getLrpTaskState,getLrpProjectState,matchesLrpTaskStatus,matchesLrpProjectStatus,DashboardView,renderLrpPredecessorLinks,getLrpTaskCategory,matchesLrpTaskCategory,saveLrpPlanningDecision,updateLrpWeekLabels,formatLrpWeek,getLrpTaskSchedule,getLrpWeekDates,getLrpCompletionWeekUpdate,compareLrpScheduledTasks,renderLrpPortfolioTable,renderLrpPortfolioTimeline,GridView};', sandbox);
 const api = sandbox.check;
 assert.equal(manifest.id, 'long-range-planner');
 assert.equal(manifest.name, 'Long Range Planner');
@@ -107,17 +107,17 @@ assert.equal(api.isUrgentPriority('Critical'),true);
 assert.equal(api.isUrgentPriority('Medium'),false);
 assert.equal(api.isUrgentPriority('Low'),false);
 function element() {
- return {style:{setProperty(k,v){this[k]=v;}},attrs:{},spans:[],addClass(){},setAttribute(k,v){this.attrs[k]=v;},createSpan(opts){const child=element();child.text=opts.text;this.spans.push(child);return child;}};
+ return {style:{setProperty(k,v){this[k]=v;}},attrs:{},spans:[],children:[],classList:{add(){}},addClass(){},appendText(t){this.text=(this.text||"")+t;},createDiv(){const n=element();this.children.push(n);return n;},createEl(){return element();},setAttribute(k,v){this.attrs[k]=v;},createSpan(opts){const child=element();child.text=opts.text;this.spans.push(child);return child;}};
 }
-const calendar=new api.MyDayView({}, {settings:{projects},taskStore:{}});
+const calendar=new api.MyDayView({}, {settings:{projects},taskStore:{getAllForProject:()=>[]}});
 const rendered=[];const cell={createDiv(){const el=element();rendered.push(el);return el;}};
-calendar.renderMonthTask(cell,{projectId:'a',projectName:'Python',task:{title:'普通任务',priority:'Medium'}});
-calendar.renderMonthTask(cell,{projectId:'a',projectName:'Python',task:{title:'紧急任务',priority:'Critical'}});
-calendar.renderMonthTask(cell,{projectId:'b',projectName:'阅读',task:{title:'阅读任务',priority:'Medium'}});
+calendar.renderWeekCard(cell,{projectId:'a',projectName:'Python',task:{title:'普通任务',priority:'Medium'}});
+calendar.renderWeekCard(cell,{projectId:'a',projectName:'Python',task:{title:'紧急任务',priority:'Critical'}});
+calendar.renderWeekCard(cell,{projectId:'b',projectName:'阅读',task:{title:'阅读任务',priority:'Medium'}});
 assert.equal(rendered[0].style['--lrp-project-color'],rendered[1].style['--lrp-project-color']);
 assert.notEqual(rendered[0].style['--lrp-project-color'],rendered[2].style['--lrp-project-color']);
-assert.equal(rendered[0].spans.some(s=>s.text==='‼️'),false);
-assert.equal(rendered[1].spans.some(s=>s.text==='‼️'),true);
+assert.equal(rendered[0].children[0].spans.some(s=>s.text==='!'),false);
+assert.equal(rendered[1].children[0].spans.some(s=>s.text==='!'),true);
 console.log('PASS: persistent project colors, project renames/reordering, duplicate colors, calendar rendering and urgency markers');
 assert.equal(api.bucketColorsAreSimilar('#d9c4e8','#dfd0eb'),true);
 assert.equal(api.bucketColorsAreSimilar('#d9c4e8','#c8ddd5'),false);
@@ -282,6 +282,18 @@ this.lrpAsyncChecks=(async()=>{
  console.log('PASS: manual bucket color updates canonical/stale references, persists through autosave, resets default and refreshes board');
  console.log('PASS: all/single-project calendar filtering and isolated per-project writes in combined pages');
 })();
+
+const automaticWeeks=Array.from({length:16},(_,index)=>({id:`week-${index}`,color:'#d9c4e8'}));
+automaticWeeks[4]={...automaticWeeks[4],colorMode:'manual',color:api.LRP_PROJECT_COLORS[0].toUpperCase()};
+const beforeWeekColors=JSON.stringify(automaticWeeks);
+const weekColors=Array.from(api.getLrpBoardWeekColors(automaticWeeks).values());
+assert.equal(JSON.stringify(automaticWeeks),beforeWeekColors);
+assert.deepEqual(Array.from(api.getLrpBoardWeekColors(automaticWeeks).values()),weekColors);
+assert.equal(weekColors[4],automaticWeeks[4].color);
+assert.ok(weekColors.every(color=>api.LRP_PROJECT_COLORS.includes(color.toLowerCase())));
+assert.equal(new Set(weekColors.slice(0,api.LRP_PROJECT_COLORS.length).map(color=>color.toLowerCase())).size,api.LRP_PROJECT_COLORS.length);
+assert.ok(weekColors.every((color,index)=>index===0 || color.toLowerCase()!==weekColors[index-1].toLowerCase()));
+console.log('PASS: weekly header colors use the project palette across refreshes, reserve explicit choices and never repeat in adjacent automatic weeks');
 
 assert.equal(api.calculateLrpProgress({id:'done',status:'Completed',percentComplete:0}),100);
 assert.equal(api.calculateLrpProgress({id:'check',subtasks:[{completed:true},{completed:false}]}),50);
@@ -478,7 +490,7 @@ this.lrpAsyncChecks=(async()=>{
   assert.ok(calendarCss.includes('.myday-drop-target'));
   assert.ok(calendarCss.includes('.myday-card-dragging'));
   assert.ok(source.includes('attachLrpCalendarDropTarget(column, dateStr)'));
-  assert.ok(source.includes('attachLrpCalendarDropTarget(cell, dateStr)'));
+  assert.ok(source.includes('bindLrpFlowDrop(view,section,key)'));
  }finally{api.TaskStore.prototype.writeProjectFile=old;}
  console.log('PASS: week/month drag targets move due dates for tasks and embedded subtasks without touching owners or start dates, same-day drops do nothing, and calendar update keeps metadata');
 })();
@@ -656,9 +668,8 @@ this.lrpAsyncChecks=(async()=>{
  console.log('PASS: dependency project entry rebuilds the single-project UI after save/load; embedded boards use two weeks even on large screens');
 })();
 
-const headingControls=renderedNodes.find(node=>node.cls==='lrp-portfolio-heading-controls');
-assert.ok(headingControls.children.some(node=>node.tag==='h3'));
-assert.ok(headingControls.children.some(node=>node.cls==='lrp-portfolio-filters'));
+const portfolioToolbar=renderedNodes.find(node=>node.cls==='lrp-portfolio-toolbar');
+assert.ok(portfolioToolbar.children.some(node=>node.cls.split(' ').includes('lrp-portfolio-filters')));
 const scopeChangePreviousChecks=this.lrpAsyncChecks;
 this.lrpAsyncChecks=(async()=>{
  await scopeChangePreviousChecks;
@@ -666,7 +677,7 @@ this.lrpAsyncChecks=(async()=>{
  const scopeChangeView={plugin:{taskStore:{load:async()=>events.push('load')}},lrpRenderProjectScope:async()=>events.push('rebuild-finder')};
  await api.DependencyGraphView.prototype.onLrpProjectScopeChange.call(scopeChangeView);
  assert.equal(events.join(','),'load,rebuild-finder');
- console.log('PASS: portfolio controls share title row; dependency project selector rebuilds finder rather than refreshing obsolete layout');
+ console.log('PASS: portfolio filters render in the toolbar; dependency project selector rebuilds the finder');
 })();
 
 // All views share one task/project model; progress rounding cannot mark work done.
@@ -786,9 +797,12 @@ assert.deepEqual(briefSections.map(n=>n.children[0].text),['简介与目标','�
 assert.equal(briefSections.filter(n=>n.cls.includes('lrp-project-overview-stage')).length,1,'stage planning spans the right column');
 const briefSummary=briefNodes.find(n=>n.tag==='summary');
 assert.ok(briefSummary,'summary stays the disclosure toggle');
-const briefDuration=descendants(briefSummary).find(n=>n.cls==='lrp-project-overview-duration');
-assert.ok(briefDuration,'duration lives on the summary line');
-assert.deepEqual(briefDuration.children.map(n=>n.text),['预计所需时间','未设置']);
+assert.ok(!descendants(briefSummary).some(n=>n.cls==='lrp-project-overview-duration'),'unset duration leaves the summary uncluttered');
+const timedProject={...briefProject,estimatedDuration:{months:2,days:5}};
+const timedPanel=api.renderLrpProjectOverview(new GraphNode('div'),{settings:{projects:[timedProject]}},timedProject,()=>{});
+const briefDuration=descendants(timedPanel.children[0]).find(n=>n.cls==='lrp-project-overview-duration');
+assert.equal(briefDuration.attrs.title,'预计所需时间：2 个月 5 天');
+assert.deepEqual(briefDuration.children.map(n=>n.text),['⏱ 2月5天']);
 assert.ok(briefNodes.some(n=>n.text==='第一行\n<目标>'));
 const overviewCss=fs.readFileSync(__dirname+'/../styles.css','utf8');
 assert.ok(!overviewCss.includes('.lrp-project-overview-summary-title'),'inline summary title keeps the native marker gap');
@@ -816,7 +830,7 @@ assert.equal(blankPanel.open,false);
 assert.ok(source.includes(fs.readFileSync(__dirname+'/../project-overview.js','utf8')));
 assert.ok(source.includes(fs.readFileSync(__dirname+'/../multi-project.js','utf8')));
 assert.ok(source.includes(fs.readFileSync(__dirname+'/../dependency-graph.js','utf8')));
-console.log('PASS: brief card shows duration inline on the summary line, three body sections with stage planning spanning the right column, collapsed by default and literal multiline text');
+console.log('PASS: brief card shows compact duration when set, three body sections, collapsed by default and literal multiline text');
 
 const durationPrevious=this.lrpAsyncChecks;
 this.lrpAsyncChecks=(async()=>{

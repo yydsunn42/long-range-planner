@@ -1193,14 +1193,22 @@ function addLrpProjectEditButton(parent, plugin, project, onSaved) {
     button.ondblclick = event => event.stopPropagation();
     return button;
 }
+function formatLrpCompactDuration(duration) {
+    return [['years','年'],['months','月'],['days','天']].filter(([key]) => Number(duration?.[key]) > 0).map(([key,unit]) => `${duration[key]}${unit}`).join('') || '';
+}
 function renderLrpProjectOverview(parent, plugin, project, onSaved) {
     const panel = parent.createEl('details',{cls:'lrp-project-overview'});
     panel.style.setProperty('--lrp-project-color',project.calendarColor || '#9874b5');
     const duration = formatLrpProjectDuration(project.estimatedDuration);
+    const compactDuration = formatLrpCompactDuration(project.estimatedDuration);
     const filled = LRP_PROJECT_OVERVIEW_FIELDS.some(([key]) => getLrpProjectBriefText(project,key)) || duration !== '未设置';
     panel.open = false;
     const summary = panel.createEl('summary');
     summary.createSpan({text:filled?'项目概括':'项目概括 · 添加简介与目标、规划'});
+    if (compactDuration) {
+        const durationBox = summary.createSpan({cls:'lrp-project-overview-duration',attr:{title:`预计所需时间：${duration}`}});
+        durationBox.createSpan({text:`⏱ ${compactDuration}`,cls:'lrp-project-overview-duration-value'});
+    }
     const tagBox = summary.createSpan({cls:'lrp-project-summary-tags'});
     const projectTags = getLrpProjectTags(plugin.settings, project.id);
     if (projectTags.length) {
@@ -1219,9 +1227,6 @@ function renderLrpProjectOverview(parent, plugin, project, onSaved) {
         const addTag = tagBox.createEl('button',{text:'新建标签',cls:'lrp-project-summary-tag-add',attr:{type:'button',title:'为本项目新建标签'}});
         addTag.onclick = (event) => {event.preventDefault();event.stopPropagation();new LrpProjectTagModal(plugin,project,null,onSaved).open();};
     }
-    const durationBox = summary.createSpan({cls:'lrp-project-overview-duration'});
-    durationBox.createSpan({text:'预计所需时间',cls:'lrp-project-overview-duration-label'});
-    durationBox.createSpan({text:duration,cls:'lrp-project-overview-duration-value'});
     const grid = panel.createDiv('lrp-project-overview-content');
     // Left column stacks 简介与目标 and 实现思路; 阶段规划 fills the right column beside both.
     for (const [key,title,hint] of [LRP_PROJECT_OVERVIEW_FIELDS[0],LRP_PROJECT_OVERVIEW_FIELDS[1]]) {
@@ -1329,8 +1334,10 @@ function renderPlannerHeader(parent, plugin, options) {
     header.setAttribute("aria-label","项目与视图导航");
     const context=header.createDiv("lrp-header-context");
     const projectContainer = context.createDiv("planner-project-switcher");
-    const weekLabel=context.createSpan({text:formatLrpWeek(new Date()),cls:"lrp-current-week"});
+    projectContainer.hidden = options.active==="dispatch";
+    const weekLabel=context.createSpan({text:formatLrpWeek(new Date()),cls:"lrp-current-week",attr:{title:"今天所在的周"}});
     registerLrpWeekLabel(plugin,weekLabel);
+    options.buildContext?.(context);
     const settings=plugin.settings;
     const projects=settings.projects || [];
     const picker=projectContainer.createEl("details",{cls:"lrp-project-picker"});
@@ -1349,45 +1356,85 @@ function renderPlannerHeader(parent, plugin, options) {
     picker.ontoggle=()=>{if(picker.open)projectMenu.showCurrentGroup();};
     // View switcher
     const viewSwitcher = header.createDiv("planner-view-switcher");
-    const dashboardViewBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "dashboard" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("Dashboard"),
-    });
-    obsidian.setIcon(dashboardViewBtn, "layout-dashboard");
-    dashboardViewBtn.onclick = async () => await plugin.activateDashboardView();
-    const myDayBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "myday" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("My Tasks"),
-    });
-    obsidian.setIcon(myDayBtn, "sun");
-    myDayBtn.onclick = async () => await plugin.activateMyDayView();
-    const gridViewBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "grid" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("Grid"),
-    });
-    obsidian.setIcon(gridViewBtn, "table");
-    gridViewBtn.onclick = async () => await plugin.activateView();
-    const boardViewBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "board" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("Board"),
-    });
-    obsidian.setIcon(boardViewBtn, "layout-list");
-    boardViewBtn.onclick = async () => await plugin.activateBoardView();
-    const ganttViewBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "gantt" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("Timeline"),
-    });
-    obsidian.setIcon(ganttViewBtn, "calendar-range");
-    ganttViewBtn.onclick = async () => await plugin.activateGanttView();
-    const graphViewBtn = viewSwitcher.createEl("button", {
-        cls: `planner-view-btn${options.active === "graph" ? " planner-view-btn-active" : ""}`,
-        title: lrpText("Graph"),
-    });
-    obsidian.setIcon(graphViewBtn, "git-fork");
-    graphViewBtn.onclick = async () => await plugin.openDependencyGraph();
-    for(const button of viewSwitcher.querySelectorAll("button")){button.setAttribute("aria-pressed",String(button.classList.contains("planner-view-btn-active")));if(button.title)button.setAttribute("aria-label",button.title);}
-    // Header actions (Add task, extra, Project Hub, Settings)
+    const views = [
+        ["dispatch","任务调度台","list-todo",()=>plugin.activateDispatchView()],
+        ["myday","周月日历","calendar-days",()=>plugin.activateMyDayView()],
+        ["board","周看板","layout-list",()=>plugin.activateBoardView()],
+        ["grid","表格","table",()=>plugin.activateView()],
+        ["dashboard","总览","layout-dashboard",()=>plugin.activateDashboardView()],
+        ["gantt","时间轴","calendar-range",()=>plugin.activateGanttView()],
+    ];
+    for (const [id,label,icon,open] of views) {
+        const active = id===options.active || (id==="dashboard" && options.active==="graph");
+        const button = viewSwitcher.createEl("button",{
+            title: id==="myday" && active && typeof options.buildMyDayMenu==="function" ? label + "（点击切换周/月/清单流）" : label,
+            cls:"planner-view-btn" + (active ? " planner-view-btn-active" : ""),
+            attr:{"aria-label":label,"aria-pressed":String(active)},
+        });
+        obsidian.setIcon(button,icon);
+        if (id==="myday" && active && typeof options.buildMyDayMenu==="function") {
+            if (options.myDayModeLabel) {
+                button.addClass("lrp-calendar-mode-trigger");
+                button.createSpan({text:options.myDayModeLabel,cls:"lrp-calendar-mode-caption"});
+                button.setAttribute("aria-label", `周月日历 · ${options.myDayModeLabel}，切换视图`);
+            }
+            let popover = null;
+            let cleanup = null;
+            const closePopover = (restoreFocus = false) => {
+                if (popover) { popover.remove(); popover = null; }
+                if (cleanup) { cleanup(); cleanup = null; }
+                button.setAttribute("aria-expanded","false");
+                if (restoreFocus) button.focus();
+            };
+            button.setAttribute("aria-haspopup","menu");
+            button.setAttribute("aria-expanded","false");
+            button.onclick = (event) => {
+                event.stopPropagation();
+                if (popover) { closePopover(); return; }
+                const doc = button.ownerDocument;
+                popover = doc.body.createDiv("lrp-calendar-mode-popover");
+                options.buildMyDayMenu(popover, closePopover);
+                const rect = button.getBoundingClientRect();
+                popover.style.left = `${Math.round(rect.left + rect.width / 2)}px`;
+                popover.style.top = `${Math.round(rect.bottom + 8)}px`;
+                button.setAttribute("aria-expanded","true");
+                const onOutside = (e) => {
+                    if (!popover?.contains(e.target) && !button.contains(e.target)) closePopover();
+                };
+                popover.querySelector('[aria-checked="true"]')?.focus();
+                const onKey = (e) => {
+                    if (e.key === "Escape") closePopover(true);
+                    if (!["ArrowDown","ArrowUp"].includes(e.key) || !popover?.contains(e.target)) return;
+                    const items = Array.from(popover.querySelectorAll('[role="menuitemradio"]'));
+                    const next = items.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1);
+                    e.preventDefault();
+                    items[(next + items.length) % items.length]?.focus();
+                };
+                doc.addEventListener("pointerdown", onOutside, true);
+                doc.addEventListener("keydown", onKey, true);
+                cleanup = () => {
+                    doc.removeEventListener("pointerdown", onOutside, true);
+                    doc.removeEventListener("keydown", onKey, true);
+                };
+            };
+        } else {
+            button.onclick = open;
+        }
+    }
+    // Header actions
     const headerActions = header.createDiv("planner-header-actions");
+    if (options.active === "dashboard" || options.active === "graph") {
+        const tabs = headerActions.createDiv({cls:"lrp-overview-tabs",attr:{role:"group","aria-label":"总览视图"}});
+        for (const [id,label,open] of [
+            ["dashboard","项目总览",()=>plugin.openViewByType(VIEW_TYPE_DASHBOARD,false,true)],
+            ["graph","依赖图",()=>plugin.openViewByType(VIEW_TYPE_DEPENDENCY_GRAPH,false,true)],
+        ]) {
+            const selected = id===options.active;
+            const button = tabs.createEl("button",{text:label, cls:selected ? "is-active" : "",
+                attr:{type:"button","aria-pressed":String(selected)}});
+            if (!selected) button.onclick = open;
+        }
+    }
     if (options.buildExtraActions) {
         options.buildExtraActions(headerActions);
     }
@@ -1395,24 +1442,6 @@ function renderPlannerHeader(parent, plugin, options) {
         summary.title = `${selected.name} · 右键编辑项目名称与概括`;
         summary.oncontextmenu = event => {event.preventDefault();new LrpProjectOverviewModal(plugin,selected.id,options.onProjectChange).open();};
     }
-    const settingsBtn = headerActions.createEl("button", {
-        cls: "planner-settings-btn",
-        title: lrpText("Open plugin settings"),
-    });
-    // Add cog icon for settings
-    try {
-        obsidian.setIcon(settingsBtn, "settings");
-    }
-    catch (_) {
-        // Fallback: simple unicode cog
-        settingsBtn.textContent = lrpText("⚙");
-    }
-    settingsBtn.onclick = () => {
-        // Obsidian's settings modal API is not part of the public typings
-        const app = plugin.app;
-        app.setting?.open();
-        app.setting?.openTabById(plugin.manifest.id);
-    };
     if (options.active === "board" && selected && !settings.showAllProjects) renderLrpProjectOverview(parent,plugin,selected,options.onProjectChange);
     return { headerEl: header, actionsEl: headerActions };
 }
@@ -1664,6 +1693,30 @@ class GridView extends obsidian.ItemView {
                 this.focusNewTaskTitleImmediate(newTask.id);
             },
             buildExtraActions: (actionsEl) => {
+                const statusFilterGroup = actionsEl.createDiv("planner-filter-group lrp-header-status-filter");
+                statusFilterGroup.createSpan({ cls: "planner-filter-label", text: lrpText("Status:") });
+                const statusFilter = statusFilterGroup.createEl("select", {
+                    cls: "planner-filter",
+                    attr: { "aria-label": "按状态筛选" },
+                });
+                const statusOptions = settings.availableStatuses || [];
+                const statusNames = statusOptions.map((s) => s.name);
+                [...new Set(["All", ...statusNames, "Overdue", "Abandoned"])].forEach((s) =>
+                    statusFilter.createEl("option", { text: s==="Overdue"?"逾期":s==="Abandoned"?"已放弃":lrpText(s), value: s })
+                );
+                statusFilter.value = this.currentFilters.status;
+                statusFilter.onchange = () => {
+                    this.currentFilters = {
+                        status: statusFilter.value,
+                        priority: "All",
+                        search: "",
+                        sortKey: "Manual",
+                        sortDirection: this.currentFilters.sortDirection,
+                    };
+                    this.secondarySortKeys = [];
+                    this.saveGridViewSettings();
+                    this.render();
+                };
                 const columnsBtn = actionsEl.createEl("button", {
                     cls: "planner-columns-btn",
                     title: lrpText("Show / hide columns"),
@@ -1685,88 +1738,8 @@ class GridView extends obsidian.ItemView {
                 };
             }
         });
-        // -----------------------------------------------------------------------
-        // Filtering + Sorting
-        // -----------------------------------------------------------------------
-        const filterBar = wrapper.createDiv("planner-filter-bar");
-        // Status filter
-        const statusFilterGroup = filterBar.createDiv("planner-filter-group");
-        statusFilterGroup.createSpan({ cls: "planner-filter-label", text: lrpText("Status:") });
-        const statusFilter = statusFilterGroup.createEl("select", {
-            cls: "planner-filter",
-        });
-        const statusOptions = settings.availableStatuses || [];
-        const statusNames = statusOptions.map((s) => s.name);
-        [...new Set(["All", ...statusNames, "Overdue", "Abandoned"])].forEach((s) => statusFilter.createEl("option", { text: s==="Overdue"?"逾期":s==="Abandoned"?"已放弃":lrpText(s), value: s }));
-        statusFilter.value = this.currentFilters.status;
-        // Priority filter
-        const priorityFilterGroup = filterBar.createDiv("planner-filter-group");
-        priorityFilterGroup.createSpan({ cls: "planner-filter-label", text: lrpText("Priority:") });
-        const priorityFilter = priorityFilterGroup.createEl("select", {
-            cls: "planner-filter",
-        });
-        const priorityOptions = settings.availablePriorities || [];
-        const priorityNames = priorityOptions.map((p) => p.name);
-        ["All", ...priorityNames].forEach((p) => priorityFilter.createEl("option", { text: lrpText(p), value: p }));
-        priorityFilter.value = this.currentFilters.priority;
-        // Search input
-        const searchInput = filterBar.createEl("input", {
-            cls: "planner-search",
-            attr: { type: "text", placeholder: lrpText("Search tasks...") },
-        });
-        searchInput.value = this.currentFilters.search;
-        // Clear filters button
-        const clearFilterBtn = filterBar.createEl("button", {
-            cls: "planner-clear-filter",
-            title: lrpText("Clear all filters"),
-            text: lrpText("✕")
-        });
-        const updateClearButtonVisibility = () => {
-            const hasFilters = this.currentFilters.status !== "All" ||
-                this.currentFilters.priority !== "All" ||
-                this.currentFilters.search.trim() !== "";
-            clearFilterBtn.style.display = hasFilters ? "block" : "none";
-        };
-        clearFilterBtn.onclick = () => {
-            statusFilter.value = "All";
-            priorityFilter.value = "All";
-            searchInput.value = "";
-            this.currentFilters = {
-                status: "All",
-                priority: "All",
-                search: "",
-                sortKey: "Manual", // always use manual order for drag and drop
-                sortDirection: "asc",
-            };
-            this.secondarySortKeys = [];
-            this.saveGridViewSettings();
-            updateClearButtonVisibility();
-            this.render();
-        };
-        const applyFilters = (isSearchInput = false) => {
-            this.currentFilters = {
-                status: statusFilter.value,
-                priority: priorityFilter.value,
-                search: searchInput.value.toLowerCase(),
-                sortKey: "Manual", // always use manual order for drag and drop
-                sortDirection: this.currentFilters.sortDirection,
-            };
-            this.secondarySortKeys = [];
-            this.saveGridViewSettings();
-            updateClearButtonVisibility();
-            // For search input, only re-render the table body, not the whole view
-            if (isSearchInput) {
-                this.renderTableBody();
-            }
-            else {
-                this.render();
-            }
-        };
-        statusFilter.onchange = () => applyFilters(false);
-        priorityFilter.onchange = () => applyFilters(false);
-        searchInput.oninput = () => applyFilters(true);
-        // Initial visibility check
-        updateClearButtonVisibility();
+        this.currentFilters.priority = "All";
+        this.currentFilters.search = "";
         // -----------------------------------------------------------------------
         // Build visible hierarchy (with filters + sort)
         // -----------------------------------------------------------------------
@@ -3627,6 +3600,32 @@ function makePersonalBucket(buckets, random = Math.random, id = crypto.randomUUI
     const next = Math.max(0, ...weekNumbers) + 1;
     return {id, name: `第${next}周`, color: chooseBucketColor(buckets,neighbors,random)};
 }
+function getLrpBoardWeekColors(buckets) {
+    const colors = new Map();
+    const used = new Set(buckets.filter(bucket=>bucket.colorMode==="manual" && bucket.color).map(bucket=>bucket.color.toLowerCase()));
+    // Use each week's stable ID to vary the choice without changing colors on refresh.
+    for (const [index,bucket] of buckets.entries()) {
+        const manual = bucket.colorMode==="manual" && bucket.color;
+        if (manual) {
+            colors.set(bucket.id,manual);
+            continue;
+        }
+        const previous = colors.get(buckets[index-1]?.id);
+        const next = buckets[index+1];
+        const nextManual = next?.colorMode==="manual" ? next.color : null;
+        const distinct = LRP_PROJECT_COLORS.filter(color=>color!==previous?.toLowerCase() && color!==nextManual?.toLowerCase());
+        const unused = distinct.filter(color=>!used.has(color));
+        const available = unused.length ? unused : distinct;
+        const contrast = available.filter(color=>!bucketColorsAreSimilar(color,previous) && !bucketColorsAreSimilar(color,nextManual));
+        const choices = contrast.length ? contrast : available;
+        let seed = 0;
+        for (const char of bucket.id) seed = (Math.imul(seed,31) + char.charCodeAt(0)) >>> 0;
+        const color = choices[seed % choices.length];
+        colors.set(bucket.id,color);
+        used.add(color);
+    }
+    return colors;
+}
 function getBoardPageSize(width) { return width >= 1000 ? 3 : 2; }
 function getBoardLayout(totalWidth,visibleWeeks) {
     const visible=visibleWeeks===2 ? 2 : totalWidth>=1280 ? 3 : 2;
@@ -3921,68 +3920,21 @@ class BoardView extends obsidian.ItemView {
         });
         const page=wrapper.createDiv("lrp-board-page");
         const brief=wrapper.querySelector(".lrp-project-overview");if(brief)page.appendChild(brief);
-        // Filter toolbar
-        const toolbar = page.createDiv("planner-board-toolbar");
-        const filters = toolbar.createDiv("planner-board-filters");
-        // Priority filter
-        const priorityFilterGroup = filters.createDiv("planner-filter-group");
-        priorityFilterGroup.createSpan({ cls: "planner-filter-label", text: lrpText("Priority:") });
-        const priorityFilter = priorityFilterGroup.createEl("select", { cls: "planner-filter-select" });
-        ["All", "Low", "Medium", "High", "Critical"].forEach(priority => {
-            const option = priorityFilter.createEl("option", { text: lrpText(priority), value: priority });
-            if (priority === this.currentFilters.priority)
-                option.selected = true;
-        });
-        priorityFilter.onchange = () => {
-            this.currentFilters.priority = priorityFilter.value;
-            this.render();
-        };
-        // Search filter
-        const searchInput = filters.createEl("input", {
-            type: "text",
-            placeholder: lrpText("Search tasks..."),
-            cls: "planner-filter-search"
-        });
-        searchInput.value = this.currentFilters.search;
-        searchInput.oninput = () => {
-            this.currentFilters.search = searchInput.value;
-            // Don't call render() here - it would recreate the input and lose focus
-            // Instead, we'll debounce or handle this differently
-            // For now, just update the filter value
-        };
-        // Add search on Enter or blur
-        searchInput.onkeydown = (e) => {
-            if (e.key === "Enter") {
-                this.render();
-            }
-        };
-        searchInput.onblur = () => {
-            this.render();
-        };
-        // Clear filter button (X)
-        const clearFilterBtn = toolbar.createEl("button", {
-            text: lrpText("✕"),
-            cls: "planner-clear-filter"
-        });
-        clearFilterBtn.style.display = "none"; // Hidden by default
-        const updateClearButtonVisibility = () => {
-            const hasActiveFilters = this.currentFilters.priority !== "All" ||
-                this.currentFilters.search.trim() !== "";
-            clearFilterBtn.style.display = hasActiveFilters ? "inline-block" : "none";
-        };
-        clearFilterBtn.onclick = () => {
-            this.currentFilters.priority = "All";
-            this.currentFilters.search = "";
-            this.render();
-        };
-        updateClearButtonVisibility();
-        const navigation = toolbar.createDiv("lrp-board-navigation");
-        const previous = navigation.createEl("button", {text: lrpText("‹"), attr: {title: lrpText("上一周"), "aria-label": "上一周"}});
-        const range = navigation.createSpan({cls: "lrp-board-range"});
-        const next = navigation.createEl("button", {text: lrpText("›"), attr: {title: lrpText("下一周"), "aria-label": "下一周"}});
-        previous.onclick = () => { this.boardStartIndex -= 1; this.updateBoardPage(); };
-        next.onclick = () => { this.boardStartIndex += 1; this.updateBoardPage(); };
-        this.boardNavigation = {previous, next, range};
+        this.currentFilters.priority = "All";
+        this.currentFilters.search = "";
+        const briefSummary = brief?.querySelector("summary");
+        if (briefSummary) {
+            const navigation = briefSummary.createDiv("lrp-board-navigation");
+            navigation.onclick = (event) => { event.preventDefault(); event.stopPropagation(); };
+            const previous = navigation.createEl("button", {text: lrpText("‹"), attr: {type: "button", title: lrpText("上一周"), "aria-label": "上一周"}});
+            const range = navigation.createSpan({cls: "lrp-board-range"});
+            const next = navigation.createEl("button", {text: lrpText("›"), attr: {type: "button", title: lrpText("下一周"), "aria-label": "下一周"}});
+            previous.onclick = (event) => { event.preventDefault(); event.stopPropagation(); this.boardStartIndex -= 1; this.updateBoardPage(); };
+            next.onclick = (event) => { event.preventDefault(); event.stopPropagation(); this.boardStartIndex += 1; this.updateBoardPage(); };
+            this.boardNavigation = {previous, next, range};
+        } else {
+            this.boardNavigation = null;
+        }
         // Render board columns
         await this.renderBoard(page);
         if(this.lrpClosed || projectId!==this.plugin.settings.activeProjectId || all!==Boolean(this.plugin.settings.showAllProjects) || allGeneration!==this.lrpAllGeneration)return;
@@ -4069,23 +4021,15 @@ class BoardView extends obsidian.ItemView {
         }
         tasks=tasks.filter(t=>!isLrpAssessmentTask(t,allTasks));
         // Render each bucket/column
+        const weekColors = getLrpBoardWeekColors(this.buckets);
         for (const bucket of this.buckets) {
             const column = boardContainer.createDiv("planner-board-column");
             column.setAttribute("data-bucket-id", bucket.id);
-            column.style.setProperty("--lrp-bucket-color",bucket.color || "#ddd5e7");
+            column.style.setProperty("--lrp-bucket-color",weekColors.get(bucket.id));
             // Column header
             const columnHeader = column.createDiv("planner-board-column-header");
             columnHeader.draggable = true;
             columnHeader.setAttribute("data-bucket-id", bucket.id);
-            // Track if background is light or dark for button styling
-            let isDarkBackground = false;
-            // Apply bucket color if set
-            if (bucket.color) {
-                columnHeader.style.backgroundColor = bucket.color;
-                const contrastColor = LRP_BUCKET_PALETTE.includes(bucket.color) ? "#4b2e61" : this.getContrastColor(bucket.color);
-                columnHeader.style.color = contrastColor;
-                isDarkBackground = contrastColor === "#ffffff";
-            }
             // Setup bucket drag events
             this.setupBucketDrag(columnHeader, column, bucket);
             const headerTitle = columnHeader.createDiv("planner-board-column-title");
@@ -4097,10 +4041,6 @@ class BoardView extends obsidian.ItemView {
                 cls: "planner-bucket-menu",
                 text: lrpText("⋯"),
             });
-            // Set hover color on the button based on bucket background
-            if (bucket.color) {
-                bucketMenuBtn.style.setProperty('--hover-color', isDarkBackground ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.15)');
-            }
             bucketMenuBtn.onclick = (evt) => {
                 evt.stopPropagation();
                 this.showBucketContextMenu(evt, bucket, columnHeader);
@@ -4157,7 +4097,8 @@ class BoardView extends obsidian.ItemView {
         };
     }
     renderAddBucketColumn(boardContainer) {
-        const actions = boardContainer.closest(".planner-board-wrapper").querySelector(".lrp-board-navigation");
+        const actions = boardContainer.closest(".planner-board-wrapper")?.querySelector(".lrp-board-navigation");
+        if (!actions) return;
         const addButton = actions.createEl("button", {text: lrpText("+ 下一周"), attr: {title: lrpText("添加下一周分组")}});
         addButton.onclick = async () => {
             const newBucket = makeLrpNextBucket(this.plugin.settings.projects.find(p=>p.id===this.plugin.settings.activeProjectId),this.buckets);
@@ -4255,7 +4196,7 @@ class BoardView extends obsidian.ItemView {
             if (e.target.closest('.planner-board-card-checkbox, .planner-board-card-menu')) {
                 return;
             }
-            await this.plugin.openTaskDetail(task,{edit:true});
+            await this.plugin.openTaskDetail(task,{edit:true,anchor:card});
         };
         // TAGS AT THE TOP (MS Planner style), including tags inherited from the project
         const boardTagSettings = this.plugin.settings;
@@ -4301,6 +4242,7 @@ class BoardView extends obsidian.ItemView {
         const menuBtn = cardHeader.createEl("button", {
             cls: "planner-board-card-menu",
             text: lrpText("⋯"),
+            attr: { type: "button", "aria-label": "任务选项" },
         });
         menuBtn.onclick = (e) => {
             e.stopPropagation(); // Prevent opening details
@@ -4380,7 +4322,8 @@ class BoardView extends obsidian.ItemView {
                         day: "numeric",
                     });
             }
-            dueDate.textContent = `📅 ${formatted}`;
+            obsidian.setIcon(dueDate.createSpan({attr:{"aria-hidden":"true"}}), "calendar-days");
+            dueDate.createSpan({text:formatted});
         }
         // Subtasks progress
         if (task.subtasks && task.subtasks.length > 0) {
@@ -4397,22 +4340,23 @@ class BoardView extends obsidian.ItemView {
         // Dependencies indicator
         if (task.dependencies && task.dependencies.length > 0) {
             const depsIcon = footer.createDiv("planner-board-card-icon");
-            depsIcon.textContent = lrpText("🔗");
+            obsidian.setIcon(depsIcon, "link");
             depsIcon.title = `${task.dependencies.length} dependencies`;
         }
         // Links/attachments indicator
         if (task.links && task.links.length > 0) {
             const linksIcon = footer.createDiv("planner-board-card-icon");
-            linksIcon.textContent = lrpText("📎");
+            obsidian.setIcon(linksIcon, "paperclip");
             linksIcon.title = `${task.links.length} links`;
         }
     }
     showCardMenu(task, evt) {
+        const anchor = evt.currentTarget;
         const menu = new obsidian.Menu();
         menu.addItem((item) => item
             .setTitle(lrpText("Open details"))
             .setIcon("pencil")
-            .onClick(() => this.plugin.openTaskDetail(task,{edit:true})));
+            .onClick(() => this.plugin.openTaskDetail(task,{edit:true,anchor})));
         menu.addSeparator();
         // Cut
         menu.addItem((item) => item
@@ -4842,7 +4786,7 @@ class BoardView extends obsidian.ItemView {
             .setTitle(lrpText("Change color"))
             .setIcon("palette")
             .onClick(() => {
-            this.showColorPicker(bucket, header);
+            this.showColorPicker(bucket);
         }));
         menu.addItem((item) => item
             .setTitle(lrpText("Add bucket to right"))
@@ -4878,8 +4822,9 @@ class BoardView extends obsidian.ItemView {
         }));
         menu.showAtMouseEvent(e);
     }
-    showColorPicker(bucket, header) {
-        new LrpBucketColorModal(this.app, bucket.color, color => this.setBucketColor(bucket.id, color)).open();
+    showColorPicker(bucket) {
+        const color = getLrpBoardWeekColors(this.buckets).get(bucket.id);
+        new LrpBucketColorModal(this.app, color, next => this.setBucketColor(bucket.id, next)).open();
     }
     async setBucketColor(bucketId, color) {
         const project=this.plugin.settings.projects.find(p=>p.id===this.plugin.settings.activeProjectId);
@@ -4893,18 +4838,6 @@ class BoardView extends obsidian.ItemView {
         }
         await this.saveBuckets();
         await this.render();
-    }
-    getContrastColor(hexColor) {
-        // Remove # if present
-        const hex = hexColor.replace("#", "");
-        // Convert to RGB
-        const r = parseInt(hex.substring(0, 2), 16);
-        const g = parseInt(hex.substring(2, 4), 16);
-        const b = parseInt(hex.substring(4, 6), 16);
-        // Calculate relative luminance
-        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        // Return white for dark colors, dark for light colors
-        return luminance > 0.5 ? "#000000" : "#ffffff";
     }
     async saveBuckets() {
         const settings = this.plugin.settings;
@@ -5030,10 +4963,12 @@ class TaskDetailView extends obsidian.ItemView {
         // Search across all loaded projects so tasks from non-active projects are found
         return this.plugin.taskStore.getTaskByIdAcrossProjects(id);
     }
-    // Called when GridView selects a task
-    setTask(task) {
+    setTask(task, boardColor) {
         const canonical = this.getCanonicalTask(task.id);
         this.task = canonical ?? task;
+        this.containerEl.classList.toggle("lrp-board-task-detail", Boolean(boardColor));
+        if (boardColor) this.containerEl.style.setProperty("--lrp-board-column-color", boardColor);
+        else this.containerEl.style.removeProperty("--lrp-board-column-color");
         this.render();
     }
     async onOpen() {
@@ -8865,7 +8800,6 @@ function isUrgentPriority(priority) { return priority === "High" || priority ===
 const VIEW_TYPE_MY_DAY = "lrp-program-my-day-view";
 const DAY_NAMES_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const MONTH_NAMES = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
-const MONTH_NAMES_SHORT = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 /** Return a date as YYYY-MM-DD (no timezone drift). */
 function toDateStr(d) {
     const y = d.getFullYear();
@@ -8918,9 +8852,6 @@ class MyDayView extends obsidian.ItemView {
         // Task picker panel
         this.pickerOpen = false;
         this.pickerSearch = "";
-        // New task form panel
-        this.newTaskFormOpen = false;
-        this.newTaskProjectId = "";
         // Scroll position preservation
         this.savedScrollTop = null;
         this.savedScrollLeft = null;
@@ -8947,9 +8878,15 @@ class MyDayView extends obsidian.ItemView {
         await this.taskStore.ensureLoaded();
         this.viewMode = this.plugin.settings.myDayDefaultView === "month" ? "month" : "week";
         this.unsubscribe = this.taskStore.subscribe(() => this.render());
+        this.unsubscribeDispatch = this.plugin.lrpDispatch?.subscribe(() => this.render());
         this.render();
     }
     async onClose() {
+        this.unsubscribeDispatch?.();
+        void this.flowEditor?.flush();
+        this.flowEditor=null;
+        this.flowPanel = null;
+        this.flowSelection = null;
         this.containerEl.empty();
         if (this.unsubscribe) {
             this.unsubscribe();
@@ -9002,9 +8939,9 @@ class MyDayView extends obsidian.ItemView {
         return map;
     }
     /** All tasks for the calendar month grid (Sun-before-1st to Sat-after-last). */
-    getMonthTaskMap() {
-        const year = this.monthAnchor.getFullYear();
-        const month = this.monthAnchor.getMonth();
+    getMonthTaskMap(anchor = this.monthAnchor) {
+        const year = anchor.getFullYear();
+        const month = anchor.getMonth();
         const firstDay = new Date(year, month, 1);
         const lastDay = new Date(year, month + 1, 0);
         const startDate = new Date(firstDay);
@@ -9076,8 +9013,14 @@ class MyDayView extends obsidian.ItemView {
     // Rendering – entry point
     // ---------------------------------------------------------------------------
     render() {
+        if (this.flowDragged) {this.flowDeferredRender=true;return;}
+        this.flowDeferredRender=false;
         const container = this.containerEl;
         const thisRender = ++this.renderVersion;
+        if (this.viewMode==="flow") {
+            this.flowPendingScroll = container.querySelector(".lrp-flow-pending-list")?.scrollTop || 0;
+            this.flowPendingFocus = container.ownerDocument?.activeElement === container.querySelector(".lrp-flow-pending-entry input");
+        }
         // Save scroll position
         const scrollTarget = container.querySelector(".myday-content") ||
             container.querySelector(".myday-week-scroll");
@@ -9087,27 +9030,24 @@ class MyDayView extends obsidian.ItemView {
         }
         container.empty();
         const wrapper = container.createDiv("planner-myday-wrapper");
-        // Header (with mode tabs)
+        // Header (all calendar controls consolidated into main header)
+        this.currentFilters.priority = "All";
+        this.currentFilters.search = "";
         this.renderHeader(wrapper);
-        // Toolbar (filters)
-        this.renderToolbar(wrapper);
-        // Body: main content + optional picker panel side-by-side
+        // Body: main content and optional task picker
         const body = wrapper.createDiv("myday-body");
         // Content
         const mainArea = body.createDiv("myday-main");
         if (this.viewMode === "week") {
             this.renderWeekContent(mainArea, thisRender);
-        }
-        else {
+        } else if (this.viewMode === "flow") {
+            renderLrpFlow(this,mainArea,thisRender);
+        } else {
             this.renderMonthContent(mainArea, thisRender);
         }
         // Task picker panel (slide-in from the right)
         if (this.pickerOpen) {
             this.renderPickerPanel(body);
-        }
-        // New task form panel (slide-in from the right)
-        if (this.newTaskFormOpen) {
-            this.renderNewTaskForm(body);
         }
     }
     // ---------------------------------------------------------------------------
@@ -9116,26 +9056,152 @@ class MyDayView extends obsidian.ItemView {
     renderHeader(wrapper) {
         renderPlannerHeader(wrapper, this.plugin, {
             active: "myday",
+            myDayModeLabel: {week:"周视图",month:"月视图",flow:"清单流"}[this.viewMode],
             hideAddTask: true,
             onProjectChange: async () => {
                 await this.plugin.taskStore.load();
                 this.render();
             },
-            buildExtraActions: (actionsEl) => {
-                // New Task button
-                const newTaskBtn = actionsEl.createEl("button", {
-                    cls: `myday-add-tasks-btn${this.newTaskFormOpen ? " myday-add-tasks-btn-active" : ""}`,
-                    title: lrpText("Create a new task"),
-                });
-                newTaskBtn.createSpan({ text: lrpText(this.newTaskFormOpen ? "Close" : "New Task") });
-                newTaskBtn.onclick = () => {
-                    this.newTaskFormOpen = !this.newTaskFormOpen;
-                    this.pickerOpen = false;
-                    if (this.newTaskFormOpen) {
-                        this.newTaskProjectId = this.plugin.settings.activeProjectId || "";
-                    }
+            buildContext: (context) => {
+                const toggleLabel = context.createEl("label", { cls: "myday-toggle-label lrp-header-toggle" });
+                const toggleCheckbox = toggleLabel.createEl("input", { attr: { type: "checkbox" } });
+                toggleCheckbox.checked = this.currentFilters.showCompleted;
+                toggleLabel.appendText(" 显示已完成");
+                toggleCheckbox.onchange = () => {
+                    this.currentFilters.showCompleted = toggleCheckbox.checked;
                     this.render();
                 };
+            },
+            buildMyDayMenu: (popover, closePopover) => {
+                const modes = [
+                    ["week", lrpText("Week"), () => {
+                        if (this.viewMode !== "week") {
+                            this.viewMode = "week";
+                            this.weekAnchor = new Date();
+                            this.savedScrollTop = this.savedScrollLeft = 0;
+                            this.render();
+                        }
+                    }],
+                    ["month", lrpText("Month"), () => {
+                        if (this.viewMode !== "month") {
+                            this.viewMode = "month";
+                            this.monthAnchor = new Date();
+                            this.monthSelection = getTodayDate$1();
+                            this.savedScrollTop = this.savedScrollLeft = 0;
+                            this.render();
+                        }
+                    }],
+                    ["flow", "清单流", () => {
+                        if (this.viewMode !== "flow") {
+                            this.viewMode = "flow";
+                            this.weekAnchor = new Date();
+                            this.flowMonth = new Date();
+                            this.flowJump = getTodayDate$1();
+                            this.savedScrollTop = this.savedScrollLeft = 0;
+                            this.render();
+                        }
+                    }],
+                ];
+                for (const [mode, label, onSelect] of modes) {
+                    const btn = popover.createEl("button", {
+                        text: label,
+                        cls: `myday-mode-btn${this.viewMode === mode ? " myday-mode-btn-active" : ""}`,
+                        attr: { type: "button", role: "menuitemradio", "aria-checked": String(this.viewMode === mode) },
+                    });
+                    btn.onclick = (event) => {
+                        event.stopPropagation();
+                        closePopover();
+                        if (this.viewMode === mode) {
+                            wrapper.querySelector(".lrp-calendar-mode-trigger")?.focus();
+                            return;
+                        }
+                        onSelect();
+                        this.containerEl.querySelector(".lrp-calendar-mode-trigger")?.focus({preventScroll:true});
+                    };
+                }
+            },
+            buildExtraActions: (actionsEl) => {
+                if (this.viewMode !== "month") {
+                    const weekNav = actionsEl.createDiv("myday-week-nav lrp-header-week-nav");
+                    const prevBtn = weekNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Previous week") });
+                    obsidian.setIcon(prevBtn, "chevron-left");
+                    prevBtn.onclick = () => {
+                        this.weekAnchor.setDate(this.weekAnchor.getDate() - 7);
+                        if (this.viewMode==="flow") {
+                            this.flowMonth = new Date(this.weekAnchor);
+                            this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
+                        }
+                        this.savedScrollTop = this.savedScrollLeft = 0;
+                        this.render();
+                    };
+                    if (this.viewMode === "week") {
+                        const viewedWeek = getLrpWeekInfo(this.weekAnchor);
+                        const currentWeek = getLrpWeekInfo(new Date());
+                        weekNav.createSpan({
+                            cls: "lrp-viewed-week",
+                            text: viewedWeek.year === currentWeek.year
+                                ? `查看第${viewedWeek.week}周` : `查看 ${formatLrpWeek(this.weekAnchor)}`,
+                            attr: {title: `正在查看 ${formatLrpWeek(this.weekAnchor)}`},
+                        });
+                    }
+                    const todayNavBtn = weekNav.createEl("button", { cls: "myday-week-nav-today", text: "回到本周", attr:{title:`回到今天所在周：${formatLrpWeek(new Date())}`,'aria-label':'回到本周'} });
+                    todayNavBtn.onclick = () => {
+                        this.weekAnchor = new Date();
+                        if (this.viewMode==="flow") {
+                            this.flowMonth = new Date();
+                            this.flowJump = getTodayDate$1();
+                        }
+                        this.savedScrollTop = this.savedScrollLeft = 0;
+                        this.render();
+                    };
+                    const nextBtn = weekNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Next week") });
+                    obsidian.setIcon(nextBtn, "chevron-right");
+                    nextBtn.onclick = () => {
+                        this.weekAnchor.setDate(this.weekAnchor.getDate() + 7);
+                        if (this.viewMode==="flow") {
+                            this.flowMonth = new Date(this.weekAnchor);
+                            this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
+                        }
+                        this.savedScrollTop = this.savedScrollLeft = 0;
+                        this.render();
+                    };
+                } else {
+                    const monthNav = actionsEl.createDiv("myday-week-nav lrp-header-week-nav");
+                    const prevBtn = monthNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Previous month") });
+                    obsidian.setIcon(prevBtn, "chevron-left");
+                    prevBtn.onclick = () => {
+                        this.monthAnchor = new Date(this.monthAnchor.getFullYear(), this.monthAnchor.getMonth() - 1, 1);
+                        this.monthSelection = toDateStr(this.monthAnchor);
+                        this.savedScrollTop = null;
+                        this.savedScrollLeft = null;
+                        this.render();
+                    };
+                    const y = this.monthAnchor.getFullYear();
+                    const m = this.monthAnchor.getMonth();
+                    const isCurrentMonth = y === new Date().getFullYear() && m === new Date().getMonth();
+                    const monthNavLabel = `${MONTH_NAMES[m]} ${y}`;
+                    const thisMonthBtn = monthNav.createEl("button", {
+                        cls: `myday-week-nav-today${isCurrentMonth ? " myday-week-nav-today-active" : ""}`,
+                        text: monthNavLabel,
+                        title: lrpText("Go to today's month"),
+                    });
+                    thisMonthBtn.onclick = () => {
+                        this.monthAnchor = new Date();
+                        this.monthSelection = getTodayDate$1();
+                        this.savedScrollTop = null;
+                        this.savedScrollLeft = null;
+                        this.render();
+                    };
+                    const nextBtn = monthNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Next month") });
+                    obsidian.setIcon(nextBtn, "chevron-right");
+                    nextBtn.onclick = () => {
+                        this.monthAnchor = new Date(this.monthAnchor.getFullYear(), this.monthAnchor.getMonth() + 1, 1);
+                        this.monthSelection = toDateStr(this.monthAnchor);
+                        this.savedScrollTop = null;
+                        this.savedScrollLeft = null;
+                        this.render();
+                    };
+                }
                 // Add Tasks button
                 const addTasksBtn = actionsEl.createEl("button", {
                     cls: `myday-add-tasks-btn${this.pickerOpen ? " myday-add-tasks-btn-active" : ""}`,
@@ -9143,7 +9209,6 @@ class MyDayView extends obsidian.ItemView {
                 addTasksBtn.createSpan({ text: this.pickerOpen ? "关闭" : "安排任务" });
                 addTasksBtn.onclick = () => {
                     this.pickerOpen = !this.pickerOpen;
-                    this.newTaskFormOpen = false;
                     this.pickerSearch = "";
                     this.render();
                 };
@@ -9212,25 +9277,45 @@ class MyDayView extends obsidian.ItemView {
             if (this.viewMode !== "month") {
                 this.viewMode = "month";
                 this.monthAnchor = new Date();
+                this.monthSelection = getTodayDate$1();
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
             }
         };
-        // Week navigation (only in week mode)
-        if (this.viewMode === "week") {
+        const flowBtn = modeToggle.createEl("button", {
+            text:"清单流",cls:"myday-mode-btn" + (this.viewMode==="flow" ? " myday-mode-btn-active" : ""),
+        });
+        flowBtn.onclick = () => {
+            if (this.viewMode==="flow") return;
+            this.viewMode = "flow";
+            this.weekAnchor = new Date();
+            this.flowMonth = new Date();
+            this.flowJump = getTodayDate$1();
+            this.savedScrollTop = this.savedScrollLeft = null;
+            this.render();
+        };
+        if (this.viewMode !== "month") {
             const weekNav = toolbar.createDiv("myday-week-nav");
             const prevBtn = weekNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Previous week") });
             obsidian.setIcon(prevBtn, "chevron-left");
             prevBtn.onclick = () => {
                 this.weekAnchor.setDate(this.weekAnchor.getDate() - 7);
+                if (this.viewMode==="flow") {
+                    this.flowMonth = new Date(this.weekAnchor);
+                    this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
+                }
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
             };
-            const todayNavBtn = weekNav.createEl("button", { cls: "myday-week-nav-today", text: lrpText("This Week") });
+            const todayNavBtn = weekNav.createEl("button", { cls: "myday-week-nav-today", text: "回到本周", attr:{title:`回到今天所在周：${formatLrpWeek(new Date())}`,'aria-label':'回到本周'} });
             todayNavBtn.onclick = () => {
                 this.weekAnchor = new Date();
+                if (this.viewMode==="flow") {
+                    this.flowMonth = new Date();
+                    this.flowJump = getTodayDate$1();
+                }
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
@@ -9239,6 +9324,10 @@ class MyDayView extends obsidian.ItemView {
             obsidian.setIcon(nextBtn, "chevron-right");
             nextBtn.onclick = () => {
                 this.weekAnchor.setDate(this.weekAnchor.getDate() + 7);
+                if (this.viewMode==="flow") {
+                    this.flowMonth = new Date(this.weekAnchor);
+                    this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
+                }
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
@@ -9251,6 +9340,7 @@ class MyDayView extends obsidian.ItemView {
             obsidian.setIcon(prevBtn, "chevron-left");
             prevBtn.onclick = () => {
                 this.monthAnchor = new Date(this.monthAnchor.getFullYear(), this.monthAnchor.getMonth() - 1, 1);
+                this.monthSelection = toDateStr(this.monthAnchor);
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
@@ -9266,6 +9356,7 @@ class MyDayView extends obsidian.ItemView {
             });
             thisMonthBtn.onclick = () => {
                 this.monthAnchor = new Date();
+                this.monthSelection = getTodayDate$1();
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
@@ -9274,6 +9365,7 @@ class MyDayView extends obsidian.ItemView {
             obsidian.setIcon(nextBtn, "chevron-right");
             nextBtn.onclick = () => {
                 this.monthAnchor = new Date(this.monthAnchor.getFullYear(), this.monthAnchor.getMonth() + 1, 1);
+                this.monthSelection = toDateStr(this.monthAnchor);
                 this.savedScrollTop = null;
                 this.savedScrollLeft = null;
                 this.render();
@@ -9287,17 +9379,11 @@ class MyDayView extends obsidian.ItemView {
         const weekDates = getWeekDates(this.weekAnchor);
         const taskMap = this.getWeekTaskMap();
         const todayStr = getTodayDate$1();
-        // Week header with date range
         const weekDatesStr = weekDates.map(toDateStr);
-        const firstDate = weekDates[0];
-        const lastDate = weekDates[6];
-        const rangeLabel = firstDate.getMonth() === lastDate.getMonth()
-            ? `${MONTH_NAMES[firstDate.getMonth()]} ${firstDate.getDate()} – ${lastDate.getDate()}, ${firstDate.getFullYear()}`
-            : `${MONTH_NAMES_SHORT[firstDate.getMonth()]} ${firstDate.getDate()} – ${MONTH_NAMES_SHORT[lastDate.getMonth()]} ${lastDate.getDate()}, ${lastDate.getFullYear()}`;
-        const weekHeader = wrapper.createDiv("myday-week-header");
-        weekHeader.createSpan({ text: rangeLabel, cls: "myday-week-range-label" });
-        // Scrollable columns container
-        const scroll = wrapper.createDiv("myday-week-scroll");
+        const scroll = wrapper.createDiv({
+            cls:"myday-week-scroll",
+            attr:{tabindex:"0",role:"region","aria-label":"本周安排，可横向查看七天"},
+        });
         this.restoreScroll(scroll, thisRender);
         const columnsContainer = scroll.createDiv("myday-week-columns");
         for (let i = 0; i < 7; i++) {
@@ -9306,7 +9392,10 @@ class MyDayView extends obsidian.ItemView {
             const isToday = dateStr === todayStr;
             const rawTasks = taskMap.get(dateStr) || [];
             const filtered = this.applyFilters(rawTasks);
-            const column = columnsContainer.createDiv(`myday-week-col${isToday ? " myday-week-col-today" : ""}`);
+            const column = columnsContainer.createEl("section", {
+                cls: `myday-week-col${isToday ? " myday-week-col-today" : ""}`,
+                attr: {"aria-label": `${dateStr} ${DAY_NAMES_SHORT[date.getDay()]}`},
+            });
             this.attachLrpCalendarDropTarget(column, dateStr);
             // Column header
             const colHeader = column.createDiv("myday-week-col-header");
@@ -9315,33 +9404,31 @@ class MyDayView extends obsidian.ItemView {
                 cls: "myday-week-col-day",
             });
             colHeader.createDiv({
-                text: String(date.getDate()),
+                text: `${date.getMonth() + 1}-${date.getDate()}`,
                 cls: `myday-week-col-num${isToday ? " myday-week-col-num-today" : ""}`,
             });
             const summary=this.getDayCompletionSummary(rawTasks);
             colHeader.createDiv({
-                text: summary.text,
+                text: summary.total ? summary.text : "",
                 cls: "myday-week-col-count",
                 attr: {'aria-label':`${dateStr}，${summary.total}项任务，已完成${summary.completed}个`,title:`当前项目及筛选范围：已完成 ${summary.completed} / 共 ${summary.total} 项`},
             });
             // Column body (task cards)
             const colBody = column.createDiv("myday-week-col-body");
-            if (filtered.length === 0) {
-                if (rawTasks.length > 0) {
-                    colBody.createDiv({ text: lrpText("Filtered"), cls: "myday-week-col-empty" });
-                }
-                // Otherwise leave empty — no need for a message on days with nothing
-                continue;
+            const doneSink = colBody.createDiv("lrp-completed-sink");
+            renderLrpCalendarDispatch(this,colBody,dateStr,colHeader,null,false,doneSink);
+            for (const item of sortTasks(filtered)) {
+                const isDone = getLrpTaskState(this.plugin, item.task).done;
+                this.renderWeekCard(isDone ? doneSink : colBody, item);
             }
-            const sorted = sortTasks(filtered);
-            for (const item of sorted) {
-                this.renderWeekCard(colBody, item);
-            }
+            colBody.appendChild(doneSink);
+            doneSink.hidden = doneSink.children.length === 0;
         }
     }
-    renderWeekCard(container, item) {
+    renderWeekCard(container, item, openInline, showMeta = false) {
         const { task, projectName, projectId } = item;
-        const card = container.createDiv(`myday-week-card${getLrpTaskState(this.plugin,task).done ? " myday-week-card-completed" : ""}`);
+        const taskState = getLrpTaskState(this.plugin,task);
+        const card = container.createDiv(`myday-week-card${taskState.done ? " myday-week-card-completed" : ""}${showMeta ? " is-wide-card" : ""}`);
         card.style.setProperty("--lrp-project-color", getProjectCalendarColor(this.plugin.settings.projects || [], projectId));
         card.setAttribute("title", projectName);
         card.setAttribute("draggable", "true");
@@ -9351,8 +9438,8 @@ class MyDayView extends obsidian.ItemView {
         if(task._lrpSubId || task.parentId)card.classList.add("lrp-calendar-subtask");
         const cardTop = card.createDiv("myday-week-card-top");
         const checkCell = cardTop.createDiv("lrp-task-first-line-check");
-        const checkbox = checkCell.createEl("input", { attr: { type: "checkbox" } });
-        checkbox.checked = getLrpTaskState(this.plugin,task).done;
+        const checkbox = checkCell.createEl("input", {cls:"lrp-task-check",attr:{type:"checkbox"}});
+        checkbox.checked = taskState.done;
         checkbox.onclick = (evt) => evt.stopPropagation();
         checkbox.onchange = async () => {
             const isDone = checkbox.checked;
@@ -9361,22 +9448,33 @@ class MyDayView extends obsidian.ItemView {
                 status: isDone ? "Completed" : "Not Started",
             });
         };
-        this.createPriorityPill(cardTop, task.priority || "Medium");
-        const titleSpan = cardTop.createSpan({
-            text: task.title,
-            cls: `myday-week-card-title${getLrpTaskState(this.plugin,task).done ? " myday-task-completed" : ""}`,
-        });
-        titleSpan.onclick = () => this.plugin.openTaskDetail(task,{anchor:card});
-        // Bottom row: project + priority pill
-        const cardBottom = card.createDiv("myday-week-card-bottom");
+        checkbox.setAttribute("aria-label","完成 " + task.title);
+        const titleSpan = renderLrpCalendarLabel(this,cardTop,item,
+            `myday-week-card-title${taskState.done ? " myday-task-completed" : ""}`);
+        if (isUrgentPriority(task.priority)) cardTop.createSpan({text:"!",cls:"lrp-calendar-priority",attr:{
+            title:task.priority==="Critical" ? "最高优先级" : "高优先级","aria-label":"高优先级"}});
+        if (showMeta) {
+            const meta = cardTop.createDiv("lrp-card-meta-tags");
+            if (projectName) meta.createSpan({text: projectName, cls:"lrp-card-project-pill"});
+            meta.createSpan({text: taskState.label, cls:"lrp-card-status-pill is-status-" + String(taskState.status || "").toLowerCase().replace(/\s+/g,"-")});
+        }
 
-
-        cardBottom.remove();
+        const openDetail = () => openInline ? openInline(card) : this.plugin.openTaskDetail(task,{anchor:card});
+        card.onclick = openDetail;
+        titleSpan.setAttribute("role","button");
+        titleSpan.setAttribute("tabindex","0");
+        titleSpan.setAttribute("aria-label",task.title);
+        titleSpan.onkeydown = event => {
+            if (!["Enter"," "].includes(event.key)) return;
+            event.preventDefault();
+            openDetail();
+        };
         // Context menu
         card.oncontextmenu = (evt) => {
             evt.preventDefault();
             this.showRowMenu(item, evt);
         };
+        return card;
     }
     // ---------------------------------------------------------------------------
     // Drag to reschedule — dropping a card on a day makes that date its due date
@@ -9433,80 +9531,7 @@ class MyDayView extends obsidian.ItemView {
     // MONTH content (calendar grid)
     // ===========================================================================
     renderMonthContent(wrapper, thisRender) {
-        const year = this.monthAnchor.getFullYear();
-        const month = this.monthAnchor.getMonth();
-        const todayStr = getTodayDate$1();
-        const taskMap = this.getMonthTaskMap();
-        const firstDay = new Date(year, month, 1);
-        const lastDay = new Date(year, month + 1, 0);
-        const startDate = new Date(firstDay);
-        startDate.setDate(firstDay.getDate() - (firstDay.getDay() + 6) % 7); // back to Monday
-        const endDate = new Date(lastDay);
-        const endDow = (lastDay.getDay() + 6) % 7;
-        endDate.setDate(lastDay.getDate() + (6 - endDow)); // forward to Sunday
-        const scroll = wrapper.createDiv("myday-month-scroll");
-        this.restoreScroll(scroll, thisRender);
-        const grid = scroll.createDiv("myday-month-grid");
-        const days=Math.round((endDate-startDate)/86400000)+1;
-        grid.style.setProperty("--lrp-month-weeks",String(days/7));
-        // Day-name header row
-        for (const name of [...DAY_NAMES_SHORT.slice(1), DAY_NAMES_SHORT[0]]) {
-            grid.createDiv({ text: name, cls: "myday-month-day-name" });
-        }
-        // Day cells
-        const cur = new Date(startDate);
-        while (cur <= endDate) {
-            const dateStr = toDateStr(cur);
-            const isCurrentMonth = cur.getMonth() === month;
-            const isToday = dateStr === todayStr;
-            const rawTasks = taskMap.get(dateStr) || [];
-            const filtered = this.applyFilters(rawTasks);
-            const cell = grid.createDiv("myday-month-cell");
-            if (!isCurrentMonth)
-                cell.addClass("myday-month-cell-outside");
-            if (isToday)
-                cell.addClass("myday-month-cell-today");
-            this.attachLrpCalendarDropTarget(cell, dateStr);
-            // Date number
-            const dayHeader=cell.createDiv('lrp-month-day-header');
-            const numEl = dayHeader.createEl("button",{text:String(cur.getDate()),cls:"myday-month-cell-num lrp-day-open",attr:{type:"button","aria-label":`查看${dateStr}的全部安排`}});
-            const summary=this.getDayCompletionSummary(rawTasks);
-            dayHeader.createSpan({text:summary.text,cls:`lrp-month-task-count${summary.total ? '' : ' is-empty'}`,attr:{'aria-label':`${dateStr}，${summary.total}项任务，已完成${summary.completed}个`,title:`当前项目及筛选范围：已完成 ${summary.completed} / 共 ${summary.total} 项`}});
-            numEl.onclick=()=>new LrpDayTasksModal(this.plugin,dateStr).open();
-            if (isToday)
-                numEl.addClass("myday-month-cell-num-today");
-            // Task pills (max 3, then "+N more")
-            const taskList=cell.createDiv("lrp-month-task-list");
-            const MAX_VISIBLE = Number.POSITIVE_INFINITY;
-            const sorted = sortTasks(filtered);
-            for (const item of sorted.slice(0, MAX_VISIBLE)) {
-                this.renderMonthTask(taskList, item);
-            }
-            const overflow = sorted.length - MAX_VISIBLE;
-            if (overflow > 0) {
-                cell.createDiv({ text: `另有 ${overflow} 项`, cls: "myday-month-overflow" });
-            }
-            cur.setDate(cur.getDate() + 1);
-        }
-    }
-    renderMonthTask(cell, item) {
-        const { task } = item;
-        const taskEl = cell.createDiv("myday-month-task");
-        if(task._lrpSubId || task.parentId)taskEl.classList.add("lrp-calendar-subtask");
-        if (getLrpTaskState(this.plugin,task).done)
-            taskEl.addClass("myday-month-task-completed");
-        taskEl.style.setProperty("--lrp-project-color", getProjectCalendarColor(this.plugin.settings.projects || [], item.projectId));
-        taskEl.setAttribute("title", `${item.projectName || ""}${isUrgentPriority(task.priority) ? ` · ‼️ ${task.priority}` : ""}`);
-        taskEl.setAttribute("draggable", "true");
-        taskEl.ondragstart = (event) => this.startLrpCalendarDrag(event, item, taskEl);
-        taskEl.ondragend = () => this.endLrpCalendarDrag(taskEl);
-        if (isUrgentPriority(task.priority)) this.createPriorityPill(taskEl, task.priority);
-        taskEl.createSpan({ text: task.title, cls: "myday-month-task-title" });
-        taskEl.onclick = () => this.plugin.openTaskDetail(task,{anchor:taskEl});
-        taskEl.oncontextmenu = (evt) => {
-            evt.preventDefault();
-            this.showRowMenu(item, evt);
-        };
+        renderLrpMonthStarMap(this,wrapper,thisRender);
     }
     // ===========================================================================
     // Task picker panel
@@ -9525,92 +9550,6 @@ class MyDayView extends obsidian.ItemView {
             }
         }
         return result;
-    }
-    renderNewTaskForm(body) {
-        const panel = body.createDiv("myday-picker");
-        // Panel header
-        const panelHeader = panel.createDiv("myday-picker-header");
-        panelHeader.createDiv({ text: lrpText("New Task"), cls: "myday-picker-title" });
-        const closeBtn = panelHeader.createEl("button", { cls: "myday-picker-close", title: lrpText("Close") });
-        obsidian.setIcon(closeBtn, "x");
-        closeBtn.onclick = () => {
-            this.newTaskFormOpen = false;
-            this.render();
-        };
-        const form = panel.createDiv("myday-new-task-form");
-        // Title
-        const titleInput = form.createEl("input", {
-            type: "text",
-            placeholder: lrpText("Task title..."),
-            cls: "myday-picker-search",
-        });
-        requestAnimationFrame(() => titleInput.focus());
-        // Project selector (only when >1 project)
-        const projects = getVisibleLrpProjects(this.plugin.settings);
-        let selectedProjectId = this.newTaskProjectId || this.plugin.settings.activeProjectId || "";
-        if (projects.length > 1) {
-            const projectSelect = form.createEl("select", { cls: "myday-new-task-select" });
-            for (const proj of projects) {
-                const opt = projectSelect.createEl("option", { value: proj.id, text: proj.name });
-                if (proj.id === selectedProjectId)
-                    opt.selected = true;
-            }
-            projectSelect.onchange = () => {
-                selectedProjectId = projectSelect.value;
-                this.newTaskProjectId = selectedProjectId;
-            };
-        }
-        // Priority selector
-        const priorities = (this.plugin.settings.availablePriorities || []).map(p => p.name);
-        const priorityDefaults = priorities.length > 0 ? priorities : ["Critical", "High", "Medium", "Low"];
-        let selectedPriority = "Medium";
-        const prioritySelect = form.createEl("select", { cls: "myday-new-task-select" });
-        for (const p of priorityDefaults) {
-            const opt = prioritySelect.createEl("option", { value: p, text: lrpText(p) });
-            if (p === "Medium")
-                opt.selected = true;
-        }
-        prioritySelect.onchange = () => { selectedPriority = prioritySelect.value; };
-        // Submit button
-        const submitBtn = form.createEl("button", {
-            cls: "myday-new-task-submit",
-            text: lrpText("Add Task"),
-        });
-        const submit = async () => {
-            const title = titleInput.value.trim();
-            if (!title) {
-                titleInput.addClass("myday-new-task-input-error");
-                titleInput.focus();
-                return;
-            }
-            const today = getTodayDate$1();
-            const task = {
-                id: crypto.randomUUID(),
-                title,
-                status: "Not Started",
-                priority: selectedPriority,
-                completed: false,
-                parentId: null,
-                collapsed: false,
-                createdDate: today,
-                lastModifiedDate: today,
-                startDate: today,
-                dueDate: today,
-            };
-            const targetProjectId = selectedProjectId || this.plugin.settings.activeProjectId || "";
-            await this.taskStore.addTaskToProject(task, targetProjectId);
-            // Close the form — store emit from addTaskToProject triggers re-render
-            this.newTaskFormOpen = false;
-        };
-        submitBtn.onclick = submit;
-        titleInput.onkeydown = (e) => {
-            if (e.key === "Enter")
-                submit();
-            if (e.key === "Escape") {
-                this.newTaskFormOpen = false;
-                this.render();
-            }
-        };
     }
     renderPickerPanel(body) {
         const panel = body.createDiv("myday-picker");
@@ -11694,6 +11633,19 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
         // Initialize central task store
         this.taskStore = new TaskStore(this);
         await this.taskStore.load();
+        this.lrpDispatch = new LrpDispatchStore(this);
+        await this.lrpDispatch.refresh();
+        const refreshDispatch = file => {
+            if ([this.manifest.id + "/ai-tasks.json",this.manifest.id + "/quick-todos.json"].includes(file?.path)) {
+                void this.lrpDispatch.refresh();
+            }
+        };
+        for (const event of ["modify","create","delete","rename"]) {
+            this.registerEvent(this.app.vault.on(event,(file,oldPath)=>{
+                refreshDispatch(file);
+                if (oldPath) refreshDispatch({path:oldPath});
+            }));
+        }
         this.lrpAppleSync = new LrpAppleRemindersSync(this);
         try { await this.lrpAppleSync.initialize(); }
         catch(error) { this.lrpAppleSync.status=error.message; console.error("Apple sync initialization:",error.message); }
@@ -11757,6 +11709,7 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
         // Register Dashboard View
         this.registerView(VIEW_TYPE_DASHBOARD, (leaf) => new DashboardView(leaf, this));
         // Register My Tasks View
+        this.registerView(VIEW_TYPE_DISPATCH, leaf => new LrpDispatchView(leaf,this));
         this.registerView(VIEW_TYPE_MY_DAY, (leaf) => new MyDayView(leaf, this));
         // Command palette entry
         this.addCommand({
@@ -11789,6 +11742,11 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
             callback: async () => await this.activateDashboardView(),
         });
         // Command: Open My Tasks
+        this.addCommand({
+            id:"open-dispatch-view",
+            name:"打开任务调度台",
+            callback:()=>this.activateDispatchView(),
+        });
         this.addCommand({
             id: "open-my-day-view",
             name: lrpText("Open My Tasks"),
@@ -11866,8 +11824,8 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
     // ---------------------------------------------------------------------------
     // Shared view opener — reduces duplication across view activation methods
     // ---------------------------------------------------------------------------
-    async openViewByType(viewType, forceNewTab = false) {
-        const openInNewTab = forceNewTab || this.settings?.openViewsInNewTab === true;
+    async openViewByType(viewType, forceNewTab = false, reuseLeaf = false) {
+        const openInNewTab = !reuseLeaf && (forceNewTab || this.settings?.openViewsInNewTab === true);
         let leaf;
         if (openInNewTab) {
             leaf = this.app.workspace.getLeaf('tab');
@@ -11910,6 +11868,11 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
     // ---------------------------------------------------------------------------
     // Open MY TASKS view (center workspace)
     // ---------------------------------------------------------------------------
+    async activateDispatchView(date) {
+        const leaf = await this.openViewByType(VIEW_TYPE_DISPATCH);
+        if (lrpValidDispatchDate(date)) leaf.view?.focusDate?.(date);
+        return leaf;
+    }
     async activateMyDayView(forceNewTab = false) {
         return this.openViewByType(VIEW_TYPE_MY_DAY, forceNewTab);
     }
@@ -11917,13 +11880,16 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
     // Open Task Detail Panel (RIGHT-SIDE split)
     // ---------------------------------------------------------------------------
     async openTaskDetail(task, options = {}) {
-        if(!options.edit)return openLrpTaskPreview(this,task,options.anchor);
+        const boardColumn = options.anchor?.closest?.(".planner-board-wrapper .planner-board-column");
+        const boardColor = boardColumn?.ownerDocument.defaultView?.getComputedStyle(boardColumn)
+            .getPropertyValue("--lrp-board-column-color").trim();
+        if(!options.edit)return openLrpTaskPreview(this,task,options.anchor,boardColor);
         this.lrpClosePreview?.();
         const workspace=this.app.workspace;
         const detailLeaf=workspace.getRightLeaf(false) || workspace.getLeaf(true);
         this.lrpEditLeaf=detailLeaf;
         await detailLeaf.setViewState({type:VIEW_TYPE_TASK_DETAIL,active:true});
-        detailLeaf.view.setTask?.(task);
+        detailLeaf.view.setTask?.(task, boardColor);
         for(const oldLeaf of workspace.getLeavesOfType(VIEW_TYPE_TASK_DETAIL)){if(oldLeaf!==detailLeaf)oldLeaf.detach();}
         workspace.revealLeaf(detailLeaf);
     }
@@ -12400,15 +12366,34 @@ async function renderLrpAllProjects(view, ViewClass, active) {
     const section = list.createEl('section', {cls:'lrp-all-project-section',attr:{'data-project-id':project.id}});
     section.style.setProperty('--lrp-project-color', project.calendarColor);
     const record={project,section,child:null};records.push(record);finder.refresh();
-    const heading=section.createEl('h3', {text:project.name, cls:'lrp-all-project-heading',attr:{tabindex:'0',role:'button',title:'双击展开此项目（或按回车键）'}});
+    const heading=section.createEl('h3', {cls:'lrp-all-project-heading',attr:{tabindex:'0',role:'button',title:'双击展开此项目（或按回车键）'}});
+    heading.createSpan({text:project.name,cls:'lrp-all-project-title'});
+    const projectTags = getLrpProjectTags(view.plugin.settings, project.id);
+    if (projectTags.length) {
+      const tagBox = heading.createSpan({cls:'lrp-project-summary-tags lrp-all-project-tags'});
+      for (const tag of projectTags) {
+        const chip = tagBox.createEl('button',{text:tag.name,cls:'lrp-project-summary-tag',attr:{type:'button',title:'编辑项目标签'}});
+        chip.style.setProperty('--lrp-tag-color',tag.color);
+        chip.style.backgroundColor=tag.color;
+        chip.style.backgroundImage='none';
+        chip.style.color='#000';
+        chip.style.border='none';
+        chip.style.boxShadow='none';
+        chip.onclick = (event) => {event.preventDefault();event.stopPropagation();new LrpProjectTagModal(view.plugin,project,tag,()=>view.render()).open();};
+      }
+    }
     const openProject=async()=>{
       try{await openLrpProjectFromHeading(view,project.id);}
       catch(error){new obsidian.Notice('打开项目失败，请重试');console.error(error);}
     };
     heading.ondblclick=event=>{event.preventDefault();event.stopPropagation();void openProject();};
     heading.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();void openProject();}};
-    addLrpProjectEditButton(heading,view.plugin,project,()=>view.render());
-    renderLrpProjectOverview(section,view.plugin,project,()=>view.render());
+    const rightGroup = heading.createDiv('lrp-all-project-heading-actions');
+    const weekCount = (project.buckets || []).length;
+    if (weekCount > 0) {
+      rightGroup.createSpan({text:`共 ${weekCount} 周`,cls:'lrp-all-project-week-count'});
+    }
+    addLrpProjectEditButton(rightGroup,view.plugin,project,()=>view.render());
     const host = section.createDiv('lrp-all-project-view');
     const scope = createLrpProjectScope(view.plugin, project.id);
     scope.lrpBoardVisibleWeeks=2;
@@ -12500,36 +12485,32 @@ TaskDetailView.prototype.renderPercentComplete = function(container, task) {
 class LrpBucketColorModal extends obsidian.Modal {
   constructor(app, color, onSave) {
     super(app);
-    this.selectedColor = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#d9c4e8';
+    this.selectedColor = /^#[0-9a-f]{6}$/i.test(color || '') ? color : LRP_PROJECT_COLORS[0];
     this.onSaveColor = onSave;
   }
   onOpen() {
     const container = this.contentEl;
     container.empty();
     container.createEl('h2', {text:'修改周分组标题颜色'});
-    container.createEl('p', {text:'手动选择的颜色会固定保留，不受自动配色影响。'});
+    container.createEl('p', {text:'每周自动从项目色盘选色，也可以手动设置本周的标题颜色。'});
     const preview = container.createDiv('lrp-bucket-color-preview');
     preview.textContent = '标题颜色预览';
     const input = container.createEl('input', {attr:{type:'color','aria-label':'自定义标题颜色'}});
     input.value = this.selectedColor;
     const refresh = () => {
-      preview.style.backgroundColor = this.selectedColor;
-      preview.style.color = BoardView.prototype.getContrastColor(this.selectedColor);
+      preview.style.setProperty('--lrp-board-column-color',this.selectedColor);
     };
     input.oninput = () => {this.selectedColor=input.value;refresh();};
     const palette = container.createDiv('lrp-bucket-color-palette');
-    for (const [name,color] of [
-      ['柔紫','#d9c4e8'],['柔蓝','#c5d9e7'],['柔绿','#c8ddd5'],['柔粉','#e6cbd9'],['米色','#e4d7c5'],
-      ['紫色','#5c2d91'],['蓝色','#0078d4'],['绿色','#107c10'],['橙色','#d83b01'],['红色','#e81123']
-    ]) {
-      const button = palette.createEl('button', {text:name,attr:{type:'button'}});
+    for (const color of LRP_PROJECT_COLORS) {
+      const label = '使用颜色 ' + color.toUpperCase();
+      const button = palette.createEl('button', {attr:{type:'button',title:label,'aria-label':label}});
       button.style.backgroundColor=color;
-      button.style.color=BoardView.prototype.getContrastColor(color);
       button.onclick=()=>{this.selectedColor=color;input.value=color;refresh();};
     }
     const actions=container.createDiv('lrp-bucket-color-actions');
     const save=actions.createEl('button',{text:'保存颜色',cls:'mod-cta'});
-    const reset=actions.createEl('button',{text:'使用默认颜色'});
+    const reset=actions.createEl('button',{text:'使用自动颜色'});
     const cancel=actions.createEl('button',{text:'取消'});
     const commit=async color=>{
       save.disabled=true;reset.disabled=true;
@@ -12658,10 +12639,16 @@ async function renderLrpPortfolio(view, active) {
   if(generation!==view.lrpAllGeneration)return;
   const container=view.containerEl;container.empty();
   const wrapper=container.createDiv('lrp-portfolio-wrapper');
-  renderPlannerHeader(wrapper,view.plugin,{active,hideAddTask:true,onProjectChange:()=>view.render()});
+  const headerSlot={actions:null};
+  renderPlannerHeader(wrapper,view.plugin,{
+    active,
+    hideAddTask:true,
+    onProjectChange:()=>view.render(),
+    buildExtraActions:active==='grid' ? actionsEl=>{ headerSlot.actions=actionsEl; } : undefined
+  });
   const content=wrapper.createDiv('lrp-portfolio-content');
   const portfolio=getLrpPortfolio(view.plugin);
-  if(active==='grid')renderLrpPortfolioTable(content,view,portfolio);
+  if(active==='grid')renderLrpPortfolioTable(content,view,portfolio,headerSlot.actions);
   else renderLrpPortfolioTimeline(content,view,portfolio);
 }
 function getLrpPortfolioRules(settings) {
@@ -12784,13 +12771,10 @@ class LrpReplanModal extends obsidian.Modal {
   }
   onClose(){this.contentEl.empty();}
 }
-function renderLrpPortfolioTable(container,view,portfolio) {
+function renderLrpPortfolioTable(container,view,portfolio,headerActions) {
   container.addClass?.('lrp-portfolio-grid-content');
-  const toolbar=container.createDiv('lrp-portfolio-toolbar');
-  const heading=toolbar.createDiv('lrp-portfolio-heading-controls');
-  heading.createEl('h3',{text:'全部项目 · 进度汇总'});
-  const search=toolbar.createEl('input',{cls:'lrp-portfolio-search',attr:{type:'search',placeholder:'搜索项目或任务…','aria-label':'搜索项目或任务'}});
-  const filters=heading.createDiv('lrp-portfolio-filters');
+  const host = headerActions || container.createDiv('lrp-portfolio-toolbar');
+  const filters=host.createDiv('lrp-portfolio-filters lrp-portfolio-header-filters');
   const categoryLabel=filters.createEl('label',{cls:'lrp-category-label'});
   categoryLabel.createSpan({text:'安排分类',cls:'lrp-visually-hidden'});
   const category=categoryLabel.createEl('select');
@@ -12815,7 +12799,7 @@ function renderLrpPortfolioTable(container,view,portfolio) {
   for(const title of ['项目','完成周','任务／阶段','周分组','持续时间','状态','子任务完成','完成进度','处理'])head.createEl('th',{text:title});
   const body=table.createEl('tbody');
   const renderRows=()=>{
-    body.empty();const query=search.value?.trim().toLocaleLowerCase() || '';
+    body.empty();
     const rules=getLrpPortfolioRules(view.plugin.settings);
     const records=portfolio.flatMap(({project,tasks})=>(tasks.length?tasks:[null]).map(task=>({project,tasks,task})));
     records.sort((a,b)=>compareLrpScheduledTasks(a.task || {},b.task || {}));
@@ -12823,7 +12807,6 @@ function renderLrpPortfolioTable(container,view,portfolio) {
     for(const {project,tasks,task} of records){
       const state=getLrpTaskCategory(task,tasks,rules);
       if(!matchesLrpTaskCategory(state,category.value))continue;
-      if(query && !`${project.name} ${task?.title || ''}`.toLocaleLowerCase().includes(query))continue;
       count++;
       const row=body.createEl('tr',{cls:state.done?'lrp-completed-row':''});row.style.setProperty('--lrp-project-color',project.calendarColor);
       const projectCell=row.createEl('td',{cls:'lrp-project-row-label'});
@@ -12868,7 +12851,7 @@ function renderLrpPortfolioTable(container,view,portfolio) {
   };
   overdue.onchange=saveRules;previous.onchange=saveRules;
   category.onchange=()=>{view.lrpPortfolioCategory=category.value;renderRows();};
-  search.oninput=renderRows;renderRows();
+  renderRows();
 }
 function getLrpTimelineRange(portfolio) {
   const dated=portfolio.filter(item=>item.start && item.end);
@@ -13042,11 +13025,12 @@ function renderLrpPreviewDescription(panel,plugin,reference,task,onEditing,onDon
     catch(problem){feedback.textContent='保存失败，请重试';save.disabled=false;cancel.disabled=false;console.error(problem);}
   };
 }
-function openLrpTaskPreview(plugin,reference,anchorElement) {
+function openLrpTaskPreview(plugin,reference,anchorElement,boardColor) {
   plugin.lrpClosePreview?.();
   const doc=plugin.app.workspace.containerEl?.ownerDocument || document;
   const win=doc.defaultView || window;
   const panel=doc.body.createDiv('lrp-task-preview');
+  if (boardColor) panel.classList.add('lrp-board-task-preview');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','任务信息');
   const anchor=anchorElement?.getBoundingClientRect?.() || plugin.lrpPreviewAnchor || {left:win.innerWidth/2,right:win.innerWidth/2,top:80,bottom:80};
   let editingDescription=false,unsubscribe;
@@ -13054,8 +13038,7 @@ function openLrpTaskPreview(plugin,reference,anchorElement) {
   const outside=event=>{if(!editingDescription && !panel.contains(event.target))close();};
   const escape=event=>{if(event.key==='Escape' && !editingDescription)close();};
   const position=()=>{
-    // Measure after applying the final width: wrapping changes the popup's height.
-    const width=Math.min(380,Math.max(1,win.innerWidth-24));panel.style.width=`${width}px`;
+    const width = panel.getBoundingClientRect().width;
     const placement=getLrpPreviewPosition(anchor,width,panel.scrollHeight+2,win.innerWidth,win.innerHeight);
     Object.assign(panel.style,{left:`${placement.left}px`,top:`${placement.top}px`,maxHeight:`${placement.maxHeight}px`});
   };
@@ -13065,7 +13048,7 @@ function openLrpTaskPreview(plugin,reference,anchorElement) {
     panel.empty();
     if(!target){panel.createDiv({text:'任务已不存在'});return;}
     const {project,tasks,owner,task,embedded}=target;
-    panel.style.setProperty('--lrp-project-color',project.calendarColor || '#9874b5');
+    panel.style.setProperty('--lrp-project-color',boardColor || project.calendarColor || '#9874b5');
     const header=panel.createDiv('lrp-preview-header');
     header.createSpan({text:project.name,cls:'lrp-preview-project'});
     header.createEl('button',{text:'×',attr:{'aria-label':'关闭'}}).onclick=close;
@@ -13166,8 +13149,9 @@ async function renderLrpTimelineV2(view) {
   const wrapper=view.containerEl.createDiv('lrp-timeline-v2-wrapper');
   renderPlannerHeader(wrapper,plugin,{active:'gantt',hideAddTask:true,onProjectChange:()=>view.render()});
   const all=Boolean(plugin.settings.showAllProjects);
-  wrapper.createEl('h3',{text:all?'全部项目 · 项目时间跨度':'周分组 · 任务'});
-  const controls=wrapper.createDiv('lrp-time-controls');
+  const head=wrapper.createDiv('lrp-time-head');
+  head.createEl('h3',{text:all?'全部项目 · 项目时间跨度':'周分组 · 任务'});
+  const controls=head.createDiv('lrp-time-controls');
   const state=view.lrpTimelineState || (view.lrpTimelineState={dayWidth:18,scroll:0,collapsed:new Set(),scope:null});
   const scope=all?'all':plugin.settings.activeProjectId;
   const locateCurrent=Boolean(view.lrpTimelineLocateCurrent || state.scope!==scope);
@@ -13335,14 +13319,28 @@ function getLrpDayEntries(plugin,date) {
   return getVisibleLrpProjects(plugin.settings).flatMap(project=>getLrpCalendarTasks(plugin.taskStore.getAllForProject(project.id) || []).filter(task=>task.dueDate===date).map(task=>({project,task}))).sort((a,b)=>Number(Boolean(a.task.completed))-Number(Boolean(b.task.completed)) || Number(isUrgentPriority(b.task.priority))-Number(isUrgentPriority(a.task.priority)));
 }
 class LrpDayTasksModal extends obsidian.Modal {
-  constructor(plugin,date){super(plugin.app);this.plugin=plugin;this.date=date;}
+  constructor(plugin,date,calendar){super(plugin.app);this.plugin=plugin;this.date=date;this.calendar=calendar;}
   onOpen(){
     this.modalEl.addClass('lrp-day-tasks-modal');
     this.render();this.unsubscribe=this.plugin.taskStore.subscribe(()=>this.render());
+    this.unsubscribeDispatch=this.plugin.lrpDispatch?.subscribe(()=>this.render());
   }
   render(){
     const previousScroll=this.contentEl.querySelector('.lrp-day-task-list')?.scrollTop || 0;
     this.contentEl.empty();
+    const calendar=this.calendar;
+    if(calendar){
+      this.contentEl.addClass('planner-myday-wrapper','lrp-day-calendar-content');
+      const heading=this.contentEl.createDiv('lrp-flow-day-head');
+      heading.createEl('h3',{text:`${this.date} · 当天安排`});
+      const list=this.contentEl.createDiv('lrp-day-task-list');
+      renderLrpCalendarDispatch(calendar,list,this.date,heading);
+      for(const item of sortTasks(calendar.applyFilters(calendar.getTasksForDate(this.date)))){
+        calendar.renderWeekCard(list,item);
+      }
+      list.scrollTop=previousScroll;
+      return;
+    }
     const items=getLrpDayEntries(this.plugin,this.date);
     this.contentEl.createEl('h3',{text:`${this.date} · 当天安排`});
     this.contentEl.createEl('p',{text:`共 ${items.length} 项 · ${formatLrpWeek(this.date)}`,cls:'lrp-day-count'});
@@ -13372,7 +13370,7 @@ class LrpDayTasksModal extends obsidian.Modal {
     }
     list.scrollTop=previousScroll;
   }
-  onClose(){this.plugin.lrpClosePreview?.();this.unsubscribe?.();this.contentEl.empty();}
+  onClose(){this.plugin.lrpClosePreview?.();this.unsubscribe?.();this.unsubscribeDispatch?.();this.contentEl.empty();}
 }
 
 
@@ -13471,13 +13469,15 @@ function getLrpDependencyPath(source,target) {return getLrpDependencyConnection(
 DependencyGraphView.prototype.onOpen=async function(){
   this.closed=false;
   const container=this.containerEl;container.empty();container.addClass('planner-graph-wrapper','lrp-dependency-view');
-  renderPlannerHeader(container,this.plugin,{active:'graph',onProjectChange:()=>this.onLrpProjectScopeChange()});
-  const toolbar=container.createDiv('lrp-dependency-toolbar');
-  const heading=toolbar.createDiv();heading.createEl('h3',{text:'任务依赖'});
-  heading.createEl('p',{text:'沿箭头分行查看依赖 · 点击任务查看详情，拖动卡片调整位置'});
-  const actions=toolbar.createDiv('lrp-dependency-actions');
-  actions.createEl('button',{text:'刷新'}).onclick=()=>this.refresh();
-  actions.createEl('button',{text:'重排节点'}).onclick=()=>this.resetLayout();
+  renderPlannerHeader(container,this.plugin,{
+    active:'graph',
+    onProjectChange:()=>this.onLrpProjectScopeChange(),
+    buildContext:context=>{
+      const actions=context.createDiv('lrp-dependency-top-actions');
+      actions.createEl('button',{text:'刷新',attr:{type:'button'}}).onclick=()=>this.refresh();
+      actions.createEl('button',{text:'重排节点',attr:{type:'button'}}).onclick=()=>this.resetLayout();
+    }
+  });
   this.lrpDependencyRecords=[];
   this.projectFinder=this.plugin.settings.showAllProjects ? createLrpProjectFinder(container,this,this.lrpDependencyRecords,'lrpDependency',{onDeleted:()=>this.refresh()}) : null;
   this.graphContent=this.projectFinder ? this.projectFinder.content : container.createDiv('lrp-dependency-content');
@@ -14499,7 +14499,9 @@ for(const [ModalClass,size] of [
   [TaskListModal,'medium'],[CostReportModal,'large'],[LrpCostAnalysisModal,'large'],[LrpProjectOverviewModal,'large']
 ])installLrpModalExperience(ModalClass,size);
 
-// Embedded verbatim in main.js. Plugin-originated, dated actionable calendar entries are linked.
+// Embedded verbatim in main.js. Two-list colored & bidirectional Apple Reminders sync:
+// - Blue list: long-term project tasks
+// - Orange list: quick todos & dated AI tasks + Apple-created items imported as quick todos
 function getLrpAppleReminderRows(plugin, state) {
   const rows=[];
   for(const project of plugin.settings.projects || []) {
@@ -14513,22 +14515,55 @@ function getLrpAppleReminderRows(plugin, state) {
       const key=JSON.stringify([project.id,owner.id,entry._lrpSubId || null]);
       const link=state.links[key];
       const completed=entry._lrpSubId ? Boolean(actual.completed) : isLrpTaskComplete(actual,tasks);
-      // Do not flood Reminders with historical completed demo/project entries on first connection.
       if(completed && !link)continue;
-      rows.push({key,projectId:project.id,ownerId:owner.id,subId:entry._lrpSubId || null,
-        title:String(actual.title || '未命名子任务'),date,completed,
+      rows.push({key,bucket:'project',projectId:project.id,ownerId:owner.id,subId:entry._lrpSubId || null,
+        title:String(actual.title || '未命名子任务'),date,time:null,completed,
         notes:`项目：${project.name}\n所属任务：${owner.title || ''}${actual.description ? `\n\n${actual.description}` : ''}`,
-        reminderId:link?.reminderId || null,lastCompleted:typeof link?.completed==='boolean'?link.completed:null});
+        reminderId:link?.reminderId || null,
+        lastCompleted:typeof link?.completed==='boolean'?link.completed:null,
+        lastTitle:typeof link?.title==='string'?link.title:null,
+        lastDate:typeof link?.date==='string'?link.date:null,
+        lastTime:typeof link?.time==='string'?link.time:null});
     }
+  }
+  const dispatch=plugin.lrpDispatch;
+  const aiIds=new Set(dispatch?.rows.ai.map(row=>row.id) || []);
+  if (!dispatch?.errors.quick) for (const todo of dispatch?.rows.quick || []) {
+    if (aiIds.has(todo.id) || !lrpValidDispatchDate(todo.scheduledDate)) continue;
+    const key=JSON.stringify(["quick-todo",todo.id]);
+    const link=state.links[key];
+    const completed=Boolean(todo.completed);
+    if(completed && !link)continue;
+    rows.push({key,bucket:'short',quickId:todo.id,title:todo.title,date:todo.scheduledDate,
+      time:lrpValidDispatchTime(todo.reminderTime)?todo.reminderTime:null,completed,notes:"轻待办",
+      reminderId:link?.reminderId || null,
+      lastCompleted:typeof link?.completed==="boolean"?link.completed:null,
+      lastTitle:typeof link?.title==="string"?link.title:null,
+      lastDate:typeof link?.date==="string"?link.date:null,
+      lastTime:typeof link?.time==="string"?link.time:null});
+  }
+  if (!dispatch?.errors.ai) for (const ai of dispatch?.rows.ai || []) {
+    if (!lrpValidDispatchDate(ai.scheduledDate)) continue;
+    const key=JSON.stringify(["ai-task",ai.id]);
+    const link=state.links[key];
+    const completed=ai.status==="done";
+    if(completed && !link)continue;
+    const assigneeLabel=ai.assignee==="codex"?"Codex":ai.assignee==="antigravity"?"Antigravity":"AI 任务";
+    rows.push({key,bucket:'short',aiId:ai.id,title:ai.title,date:ai.scheduledDate,
+      time:null,completed,notes:`AI 任务（${assigneeLabel}）${ai.prompt ? `\n\n${ai.prompt}` : ''}`,
+      reminderId:link?.reminderId || null,
+      lastCompleted:typeof link?.completed==="boolean"?link.completed:null,
+      lastTitle:typeof link?.title==="string"?link.title:null,
+      lastDate:typeof link?.date==="string"?link.date:null,
+      lastTime:null});
   }
   return rows;
 }
-// A local change since the last acknowledged sync wins; otherwise pull Apple's checkbox.
 function resolveLrpAppleCompletion(local, previous, remote) {
   return typeof previous!=='boolean' || local!==previous ? local : remote;
 }
 function getLrpAppleRowFingerprint(row) {
-  return row ? JSON.stringify([row.key,row.title,row.date,row.notes,row.completed]) : null;
+  return row ? JSON.stringify([row.key,row.title,row.date,row.time || null,row.notes,row.completed]) : null;
 }
 class LrpAppleRemindersSync {
   constructor(plugin) {this.plugin=plugin;this.stopped=false;this.status='尚未连接';}
@@ -14562,7 +14597,7 @@ class LrpAppleRemindersSync {
     if(this.running || this.connecting || this.stopped)return;
     this.connecting=true;
     try {
-      await this.saveState(); // Persist namespace BEFORE any remote creation.
+      await this.saveState();
       this.status='正在请求苹果提醒事项权限…';
       await this.invoke({action:'authorize'});
       this.state.enabled=true;await this.saveState();
@@ -14589,7 +14624,6 @@ class LrpAppleRemindersSync {
     let child;
     try {
       await this.fs.writeFile(input,JSON.stringify(request),{mode:0o600});
-      // Launch as its own app so macOS can show permission for this named helper.
       child=require('child_process').spawn('/usr/bin/open',['-W','-n',app,'--args',input,output],{stdio:'ignore'});
       let launchError=null,exited=false;
       child.on('error',error=>{launchError=error;});child.on('exit',()=>{exited=true;});
@@ -14607,7 +14641,6 @@ class LrpAppleRemindersSync {
       }
       throw new Error('等待苹果授权或同步超时，请重试。');
     } finally {
-      // open -W owns only its launcher; it is safe to release it after reading the response.
       child?.kill();await this.fs.rm(work,{recursive:true,force:true});
     }
   }
@@ -14622,40 +14655,107 @@ class LrpAppleRemindersSync {
   }
   async synchronize() {
     this.status='正在同步…';
+    await this.plugin.lrpDispatch?.refresh();
     const rows=getLrpAppleReminderRows(this.plugin,this.state);
+    const shortListName=`long-range-planner · 轻待办与AI · ${this.state.namespace.slice(0,6)}`;
     const response=await this.invoke({action:'sync',namespace:this.state.namespace,
       listName:`long-range-planner · ${this.plugin.app.vault.getName()} · ${this.state.namespace.slice(0,6)}`,
-      calendarId:this.state.calendarId || null,rows});
+      calendarId:this.state.calendarId || null,
+      shortListName,
+      shortCalendarId:this.state.shortCalendarId || null,
+      rows});
+    if(this.stopped)return;
+    await this.plugin.lrpDispatch?.refresh();
     if(this.stopped)return;
     this.state.calendarId=response.calendarId || this.state.calendarId;
+    this.state.shortCalendarId=response.shortCalendarId || this.state.shortCalendarId;
     const sent=new Map(rows.map(row=>[row.key,row]));
-    let imported=0,issues=[];
+    let updatedCount=0,createdCount=0,issues=[];
     for(const result of response.rows || []) {
       const row=sent.get(result.key);if(!row)continue;
       if(result.error){issues.push(result.error);continue;}
       if(typeof result.completed!=='boolean' || !result.reminderId){issues.push('苹果返回的关联记录不完整');continue;}
+      const nextTitle=typeof result.title==='string' && result.title.trim() ? result.title.trim() : row.title;
+      const nextDate=typeof result.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : row.date;
+      const nextTime=typeof result.time==='string' && /^\d{2}:\d{2}$/.test(result.time) ? result.time : null;
       const latest=getLrpAppleReminderRows(this.plugin,this.state).find(item=>item.key===row.key);
       if(getLrpAppleRowFingerprint(latest)!==getLrpAppleRowFingerprint(row)) {
-        // Preserve the remote baseline, but never apply a stale response over an in-flight local edit.
-        this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed};
+        this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
         this.again=true;continue;
       }
-      if(row.completed!==result.completed) {
-        try {await this.applyCompletion(row,result.completed);imported++;}
-        catch(error) {issues.push(error.message);continue;} // Keep old baseline so inbound change retries.
+      const changed = row.completed!==result.completed || row.title!==nextTitle || row.date!==nextDate || (row.quickId && (row.time || null)!==nextTime);
+      if(changed) {
+        try {await this.applyRemoteUpdate(row,{completed:result.completed,title:nextTitle,date:nextDate,time:nextTime});updatedCount++;}
+        catch(error) {issues.push(error.message);continue;}
       }
-      this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed};
+      this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
     }
+
+    // Import newly created Apple reminders as Obsidian quick todos and claim them with markers
+    const createdList=response.created || [];
+    if(createdList.length && this.plugin.lrpDispatch && !this.plugin.lrpDispatch.errors.quick) {
+      const claims=[];
+      for(const item of createdList) {
+        try {
+          const newId=crypto.randomUUID();
+          const title=String(item.title || '未命名待办').trim();
+          const scheduledDate=lrpValidDispatchDate(item.date) ? item.date : null;
+          const reminderTime=lrpValidDispatchTime(item.time) ? item.time : null;
+          const completed=Boolean(item.completed);
+          await this.plugin.lrpDispatch.add("quick",title,{id:newId,scheduledDate,reminderTime,completed});
+          const key=JSON.stringify(["quick-todo",newId]);
+          claims.push({key,reminderId:item.reminderId});
+          this.state.links[key]={reminderId:item.reminderId,completed,title,date:scheduledDate,time:reminderTime};
+          createdCount++;
+        } catch(error) {
+          issues.push(`导入新建待办失败：${error.message}`);
+        }
+      }
+      if(claims.length) {
+        try {
+          await this.invoke({action:'claim',namespace:this.state.namespace,
+            shortListName,shortCalendarId:this.state.shortCalendarId || null,claims});
+        } catch(error) {
+          issues.push(`标记新导入待办失败：${error.message}`);
+        }
+      }
+    }
+
     await this.saveState();
-    this.status=issues.length ? `已同步，${issues.length} 项需处理：${issues[0]}` : `已同步 ${rows.length} 个子任务${imported ? ` · 回传 ${imported} 项完成状态` : ''}`;
+    const parts=[`已同步 ${rows.length} 项`];
+    if(updatedCount)parts.push(`回传 ${updatedCount} 项修改`);
+    if(createdCount)parts.push(`导入 ${createdCount} 项新建轻待办`);
+    this.status=issues.length ? `已同步，${issues.length} 项需处理：${issues[0]}` : parts.join(' · ');
     this.lastSync=new Date().toLocaleTimeString();
   }
-  async applyCompletion(row,completed) {
+  async applyRemoteUpdate(row,update) {
     const root=this.plugin,store=root.taskStore;
+    const {completed,title,date,time}=update;
+    if (row.quickId) {
+      const dispatch=root.lrpDispatch;
+      const todo=dispatch.rows.quick.find(item=>item.id===row.quickId);
+      const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
+      if (!todo || getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row)) {
+        throw new Error("轻待办已变化，等待下次同步");
+      }
+      const changes={completed,title,scheduledDate:date,reminderTime:time};
+      await dispatch.patch("quick",todo,changes,["title","scheduledDate","reminderTime","completed"]);
+      return;
+    }
+    if (row.aiId) {
+      const dispatch=root.lrpDispatch;
+      const ai=dispatch.rows.ai.find(item=>item.id===row.aiId);
+      const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
+      if (!ai || getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row)) {
+        throw new Error("AI 任务已变化，等待下次同步");
+      }
+      const nextStatus=completed?"done":(ai.status==="done"?"queued":ai.status);
+      await dispatch.patch("ai",ai,{title,scheduledDate:date,status:nextStatus},["title","scheduledDate","status"]);
+      return;
+    }
     const tasks=store.getAllForProject(row.projectId);
     const owner=tasks.find(task=>task.id===row.ownerId);
     if(!owner)throw new Error('任务已变化，等待下次同步');
-    // Detect edits from another window/device before any inbound file write.
     const disk=await store.readProjectFile(row.projectId);
     if(!disk)throw new Error('任务文件无法读取，已保留原数据');
     applyLrpProgress(disk);
@@ -14663,8 +14763,6 @@ class LrpAppleRemindersSync {
     const current=getLrpAppleReminderRows(root,this.state).find(item=>item.key===row.key);
     if(getLrpAppleRowFingerprint(current)!==getLrpAppleRowFingerprint(row))throw new Error('任务正在编辑，等待下次同步');
     const scope=createLrpProjectScope(root,row.projectId);
-    // Stage canonical progress/scoring changes privately. A failed disk write must not
-    // leave the live checkbox changed and accidentally acknowledge a failed import.
     const original=JSON.stringify(tasks),staged=JSON.parse(original);
     scope.settings={...root.settings,activeProjectId:row.projectId,showAllProjects:false,projects:scope.settings.projects.map(project=>({...project}))};
     scope.taskStore.tasksByProject={...store.tasksByProject,[row.projectId]:staged};
@@ -14673,9 +14771,9 @@ class LrpAppleRemindersSync {
     scope.taskStore.writeProjectFile=async()=>{};
     if(row.subId) {
       if(!owner.subtasks?.some(sub=>sub.id===row.subId))throw new Error('子任务已变化');
-      await scope.taskStore.updateTask(owner.id,{subtasks:owner.subtasks.map(sub=>sub.id===row.subId ? {...sub,completed} : sub)},{deferReviewDialog:true});
+      await scope.taskStore.updateTask(owner.id,{subtasks:owner.subtasks.map(sub=>sub.id===row.subId ? {...sub,completed,title,dueDate:date} : sub)},{deferReviewDialog:true});
     } else {
-      const partial={completed,status:completed?'Completed':owner.status==='Completed'?'Not Started':owner.status || 'Not Started'};
+      const partial={completed,title,dueDate:date,status:completed?'Completed':owner.status==='Completed'?'Not Started':owner.status || 'Not Started'};
       if(!completed)partial.percentComplete=0;
       await scope.taskStore.updateTask(owner.id,partial,{deferReviewDialog:true});
     }
@@ -14702,11 +14800,1532 @@ function renderLrpAppleRemindersSettings(container,plugin) {
     .addButton(button=>button.setButtonText('暂停同步').onClick(async()=>{
       if(sync?.state)await sync.pause();plugin.settingTab?.display();
     }));
-  // Generic help descriptions are intentionally stripped elsewhere in this plugin.
-  // Connection state is actionable feedback and must remain visible.
   const status=setting.infoEl.createDiv({cls:'lrp-apple-sync-status',text:sync?.status || '连接程序尚未就绪',attr:{role:'status'}});
   status.style.color='var(--text-muted)';status.style.fontSize='var(--font-ui-smaller)';
   if(sync)sync.statusElement=status;
+}
+
+// The dispatch store is independent of TaskStore and project calculations.
+const VIEW_TYPE_DISPATCH = "lrp-program-dispatch-view";
+const LRP_ASSIGNEES = {unassigned:"总任务池", codex:"Codex", antigravity:"Antigravity"};
+const LRP_AI_STATES = {queued:["○","排队中"], running:["◐","执行中"], review:["◉","待验收"], done:["✓","已完成"]};
+const LRP_EFFORT = {low:"轻", medium:"中", high:"重"};
+
+function lrpValidDispatchDate(date) {
+    return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        toDateStr(new Date(date + "T12:00:00")) === date;
+}
+
+function lrpValidDispatchTime(time) {
+    return typeof time === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+}
+
+class LrpDispatchStore {
+    constructor(plugin) {
+        this.plugin = plugin;
+        this.fs = require("fs/promises");
+        this.path = require("path");
+        this.directory = this.path.join(plugin.app.vault.adapter.getBasePath(), plugin.manifest.id);
+        this.listeners = new Set();
+        this.rows = {quick:[], ai:[]};
+        this.errors = {};
+        this.tail = Promise.resolve();
+    }
+    file(kind) {
+        return this.path.join(this.directory, kind === "ai" ? "ai-tasks.json" : "quick-todos.json");
+    }
+    subscribe(listener) {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+    publish() {
+        for (const listener of this.listeners) {
+            try { listener(); }
+            catch (error) { console.error("无法刷新任务调度界面", error); }
+        }
+    }
+    enqueue(operation) {
+        const pending = this.tail.then(operation);
+        this.tail = pending.catch(() => {});
+        return pending;
+    }
+    async read(kind) {
+        let raw;
+        try { raw = await this.fs.readFile(this.file(kind), "utf8"); }
+        catch (error) {
+            if (error.code === "ENOENT") return {raw:null, rows:[]};
+            throw error;
+        }
+        const rows = JSON.parse(raw);
+        if (!Array.isArray(rows) || new Set(rows.map(row => row?.id)).size !== rows.length ||
+            rows.some(row => !row || typeof row.id !== "string" || typeof row.title !== "string" || !row.id.trim() || !row.title.trim())) {
+            throw new Error("文件须为具有唯一任务 ID 的 JSON 数组");
+        }
+        if (rows.some(row => row.scheduledDate != null && !lrpValidDispatchDate(row.scheduledDate))) {
+            throw new Error("计划日期须为有效的 YYYY-MM-DD 或 null");
+        }
+        if (kind === "ai" && rows.some(row => !Object.hasOwn(LRP_ASSIGNEES,row.assignee) ||
+            !Object.hasOwn(LRP_AI_STATES,row.status) || !Object.hasOwn(LRP_EFFORT,row.effort))) {
+            throw new Error("AI 任务的指派、状态或预估消耗无效");
+        }
+        return {raw, rows};
+    }
+    async reload() {
+        let changed = false;
+        for (const kind of ["quick", "ai"]) {
+            try {
+                const {rows} = await this.read(kind);
+                changed ||= Boolean(this.errors[kind]) || JSON.stringify(this.rows[kind]) !== JSON.stringify(rows);
+                this.rows[kind] = rows;
+                delete this.errors[kind];
+            } catch (error) {
+                const message = this.path.basename(this.file(kind)) + " 无法读取：" + error.message;
+                changed ||= this.errors[kind] !== message;
+                this.errors[kind] = message;
+            }
+        }
+        if (changed) this.publish();
+    }
+    refresh() {
+        return this.enqueue(() => this.reload());
+    }
+    async write(kind, previous, rows) {
+        const file = this.file(kind);
+        const temporary = file + "." + crypto.randomUUID() + ".tmp";
+        try {
+            await this.fs.writeFile(temporary, JSON.stringify(rows, null, 2) + "\n", {mode:0o600, flag:"wx"});
+            if ((await this.read(kind)).raw !== previous) throw new Error("文件刚被修改，请刷新后重试");
+            await this.fs.rename(temporary, file);
+        } finally {
+            await this.fs.unlink(temporary).catch(error => {
+                if (error.code !== "ENOENT") console.warn("任务临时文件清理失败", error);
+            });
+        }
+    }
+    transaction(operation) {
+        return this.enqueue(async () => {
+            await this.fs.mkdir(this.directory, {recursive:true});
+            const lock = this.path.join(this.directory, ".dispatch-write.lock");
+            try { await this.fs.mkdir(lock); }
+            catch (error) {
+                if (error.code === "EEXIST") throw new Error("另一个工具正在保存，请稍后重试");
+                throw error;
+            }
+            try {
+                await operation();
+            } finally {
+                await this.fs.rmdir(lock);
+                await this.reload();
+                this.plugin.lrpAppleSync?.schedule();
+            }
+        });
+    }
+    add(kind, title, options = {}) {
+        const now = new Date().toISOString();
+        const row = {id:crypto.randomUUID(), title, createdAt:now, updatedAt:now};
+        if (kind === "ai") Object.assign(row, {prompt:"", targetPath:"", assignee:"unassigned",
+            scheduledDate:null, effort:"medium", status:"queued", resultSummary:""});
+        else Object.assign(row, {scheduledDate:null, reminderTime:null, completed:false});
+        Object.assign(row, options);
+        return this.transaction(async () => {
+            const snapshot = await this.read(kind);
+            await this.write(kind, snapshot.raw, [...snapshot.rows, row]);
+        });
+    }
+    patch(kind, baseline, changes, guard = []) {
+        return this.transaction(async () => {
+            const snapshot = await this.read(kind);
+            const current = snapshot.rows.find(row => row.id === baseline.id);
+            if (!current) throw new Error("这条任务已被移除");
+            for (const key of new Set([...Object.keys(changes), ...guard])) {
+                const latest = JSON.stringify(current[key]);
+                if (latest !== JSON.stringify(baseline[key]) && (guard.includes(key) || latest !== JSON.stringify(changes[key]))) {
+                    throw new Error("这条任务已有外部更新，请关闭详情后重新打开");
+                }
+            }
+            const updated = {...current, ...changes, updatedAt:new Date().toISOString()};
+            await this.write(kind, snapshot.raw, snapshot.rows.map(row => row.id === current.id ? updated : row));
+        });
+    }
+    remove(kind, baseline) {
+        return this.transaction(async () => {
+            const snapshot = await this.read(kind);
+            const current = snapshot.rows.find(row=>row.id===baseline.id);
+            if (!current) return;
+            if (JSON.stringify(current)!==JSON.stringify(baseline)) {
+                throw new Error("任务已变化，请重新确认后再删除");
+            }
+            await this.write(kind,snapshot.raw,snapshot.rows.filter(row=>row.id!==baseline.id));
+        });
+    }
+    promote(baseline, assignee, details = {}) {
+        return this.transaction(async () => {
+            const [quick, ai] = await Promise.all([this.read("quick"), this.read("ai")]);
+            const current = quick.rows.find(row => row.id === baseline.id);
+            if (!current || JSON.stringify(current) !== JSON.stringify(baseline)) {
+                throw new Error("待办已有更新，请刷新后重试");
+            }
+            if (current.scheduledDate) throw new Error("请先取消排期，再分派给 AI");
+            if (ai.rows.some(row => row.id === current.id)) throw new Error("任务已在 AI 池中，请刷新后检查");
+            const {id,title,createdAt,completed,description,ideas,subtasks} = current;
+            const candidate = {id,title,createdAt,updatedAt:new Date().toISOString(),prompt:"",targetPath:"",
+                assignee,scheduledDate:null,effort:"medium",status:completed ? "done" : "queued",resultSummary:"",
+                description,ideas,subtasks,...details};
+            await this.write("ai", ai.raw, [...ai.rows, candidate]);
+            try {
+                await this.write("quick", quick.raw, quick.rows.filter(row => row.id !== id));
+            } catch (error) {
+                const latest = await this.read("ai");
+                const staged = latest.rows.find(row => row.id === id);
+                if (staged && JSON.stringify(staged) === JSON.stringify(candidate)) {
+                    await this.write("ai", latest.raw, latest.rows.filter(row => row.id !== id));
+                }
+                throw error;
+            }
+        });
+    }
+}
+
+function lrpDispatchButton(parent, text, title, action, cls = "") {
+    const button = parent.createEl("button", {text, cls, attr:{type:"button", title, "aria-label":title}});
+    button.onclick = action;
+    return button;
+}
+
+function confirmLrpDispatchRemoval(plugin, kind, row, onRemoved) {
+    const modal = new obsidian.Modal(plugin.app);
+    applyLrpModalExperience(modal, "small");
+    modal.modalEl.addClass("lrp-dispatch-delete-modal");
+    modal.setTitle("删除任务");
+    modal.contentEl.createEl("p", {text:row.title, cls:"lrp-dispatch-delete-name"});
+    const error = modal.contentEl.createDiv({cls:"lrp-dispatch-delete-error",attr:{role:"alert"}});
+    const actions = modal.contentEl.createDiv("lrp-dispatch-delete-actions");
+    const cancel = lrpDispatchButton(actions,"取消","取消删除",()=>modal.close());
+    const confirm = lrpDispatchButton(actions,"删除","确认删除 " + row.title,async ()=>{
+        confirm.disabled = true;
+        error.textContent = "";
+        try {
+            await plugin.lrpDispatch.remove(kind,row);
+            onRemoved?.();
+            modal.close();
+        } catch (cause) {
+            error.textContent = cause.message;
+            confirm.disabled = false;
+        }
+    },"mod-warning");
+    modal.open();
+    cancel.focus({preventScroll:true});
+}
+
+function lrpDispatchInput(parent, placeholder, save, focus = false) {
+    const form = parent.createEl("form", {cls:"lrp-dispatch-input"});
+    const input = form.createEl("input", {attr:{type:"text",placeholder,"aria-label":placeholder,required:""}});
+    form.onsubmit = async event => {
+        event.preventDefault();
+        const title = input.value.trim();
+        if (!title || input.readOnly) return;
+        input.readOnly = true;
+        try { await save(title); input.value = ""; }
+        catch (error) { new obsidian.Notice(error.message); }
+        finally { input.readOnly = false; }
+    };
+    if (focus) input.focus();
+    return input;
+}
+
+function renderLrpDispatchItem(parent, plugin, kind, row, dragView, openDetail, inlineExpand = null) {
+    const done = kind === "ai" ? row.status === "done" : row.completed;
+    const host = inlineExpand ? parent.createDiv("lrp-dispatch-item-wrap") : parent;
+    const assigneeCls = kind === "ai" ? (" is-assignee-" + (row.assignee || "unassigned")) : "";
+    const line = host.createDiv("lrp-dispatch-item" + (kind==="ai" ? " is-ai" : "") + assigneeCls + (done ? " is-done" : "") +
+        (row.status === "review" ? " is-review" : ""));
+    if (dragView) {
+        line.draggable = true;
+        line.ondragstart = event => {
+            dragView.dragged = {kind,row,line};
+            dragView.containerEl.addClass("is-dispatch-dragging");
+            line.addClass("is-drag-source");
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", row.title);
+        };
+        line.ondragend = () => {
+            dragView.finishDrag();
+            if (dragView.renderAfterDrag) dragView.render();
+        };
+    }
+    if (kind === "quick") {
+        const check = line.createEl("input", {cls:"lrp-quick-check lrp-task-check",attr:{type:"checkbox","aria-label":"完成 " + row.title}});
+        check.checked = Boolean(done);
+        check.onchange = async () => {
+            try { await plugin.lrpDispatch.patch("quick", row, {completed:check.checked}); }
+            catch (error) { check.checked = Boolean(done); new obsidian.Notice(error.message); }
+        };
+    } else {
+        const [icon,label] = Object.hasOwn(LRP_AI_STATES,row.status) ? LRP_AI_STATES[row.status] : LRP_AI_STATES.queued;
+        line.createSpan({text:done ? "" : icon,cls:"lrp-dispatch-state" + (done ? " lrp-check-mark" : ""),attr:{title:label,"aria-label":label}});
+        const code = {codex:"C",antigravity:"A"}[row.assignee] || "AI";
+        line.createSpan({text:code,cls:"lrp-assignee is-" + (code==="AI" ? "unassigned" : row.assignee),attr:{title:code==="AI" ? "未分配 AI 任务" : LRP_ASSIGNEES[row.assignee]}});
+    }
+    lrpDispatchButton(line,row.title,row.title,()=>openDetail ? openDetail(line) : openLrpDispatchPopover(plugin,kind,row,line),"lrp-dispatch-title");
+    if (kind === "quick" && row.reminderTime && row.scheduledDate) line.createEl("time",{text:row.reminderTime});
+    if (inlineExpand) {
+        const metaRight = line.createDiv("lrp-dispatch-item-meta");
+        if (kind === "ai") {
+            const effortOrder = ["low", "medium", "high"];
+            const effKey = LRP_EFFORT[row.effort] ? row.effort : "medium";
+            lrpDispatchButton(metaRight, LRP_EFFORT[effKey], "点击切换预估消耗", async (e) => {
+                e.stopPropagation();
+                const next = effortOrder[(effortOrder.indexOf(effKey) + 1) % effortOrder.length];
+                try { await plugin.lrpDispatch.patch("ai", row, {effort: next}); }
+                catch (err) { new obsidian.Notice(err.message); }
+            }, "lrp-inline-pill is-effort-" + effKey);
+            const stateOrder = ["queued", "running", "review", "done"];
+            const stKey = Object.hasOwn(LRP_AI_STATES, row.status) ? row.status : "queued";
+            lrpDispatchButton(metaRight, LRP_AI_STATES[stKey][1], "点击切换执行状态", async (e) => {
+                e.stopPropagation();
+                const next = stateOrder[(stateOrder.indexOf(stKey) + 1) % stateOrder.length];
+                try { await plugin.lrpDispatch.patch("ai", row, {status: next}); }
+                catch (err) { new obsidian.Notice(err.message); }
+            }, "lrp-inline-pill is-state-" + stKey);
+        }
+        const subtasks = Array.isArray(row.subtasks) ? row.subtasks : [];
+        const subDone = subtasks.filter(s => s.completed).length;
+        const expanded = inlineExpand.set.has(inlineExpand.key);
+        const toggleLabel = subtasks.length ? `${subDone}/${subtasks.length} ${expanded ? "▾" : "▸"}` : (expanded ? "▾" : "▸");
+        const toggle = lrpDispatchButton(metaRight, toggleLabel, expanded ? "收起子任务" : "展开子任务", (event) => {
+            event.stopPropagation();
+            if (inlineExpand.set.has(inlineExpand.key)) inlineExpand.set.delete(inlineExpand.key);
+            else inlineExpand.set.add(inlineExpand.key);
+            inlineExpand.rerender();
+        }, "lrp-inline-subtask-toggle" + (subtasks.length ? " has-subtasks" : "") + (expanded ? " is-expanded" : ""));
+        toggle.setAttribute("aria-expanded", String(expanded));
+        if (expanded) {
+            const box = host.createDiv("lrp-inline-subtasks");
+            const subGrid = box.createDiv("lrp-inline-subtasks-grid");
+            for (const sub of subtasks) {
+                const subRow = subGrid.createDiv("lrp-inline-subtask-row" + (sub.completed ? " is-done" : ""));
+                const subCheck = subRow.createEl("input", {cls:"lrp-task-check", attr:{type:"checkbox","aria-label":"完成子任务 " + sub.title}});
+                subCheck.checked = Boolean(sub.completed);
+                subCheck.onchange = async () => {
+                    const next = subtasks.map(item => item.id === sub.id ? {...item, completed: subCheck.checked} : item);
+                    try { await plugin.lrpDispatch.patch(kind, row, {subtasks: next}); }
+                    catch (error) { subCheck.checked = Boolean(sub.completed); new obsidian.Notice(error.message); }
+                };
+                subRow.createSpan({text: sub.title, cls:"lrp-inline-subtask-title"});
+            }
+            lrpDispatchInput(box, "+ 添加子任务，按回车", async (title) => {
+                const next = [...subtasks, {id: crypto.randomUUID(), title, completed: false}];
+                await plugin.lrpDispatch.patch(kind, row, {subtasks: next});
+            });
+        }
+    }
+    const removeButton = lrpDispatchButton(line,"","删除 " + row.title,event=>{
+        event.stopPropagation();
+        confirmLrpDispatchRemoval(plugin,kind,row,()=>inlineExpand?.set.delete(inlineExpand.key));
+    },"lrp-dispatch-remove");
+    obsidian.setIcon(removeButton,"trash-2");
+    removeButton.draggable = false;
+    return line;
+}
+
+function getLrpDispatchPrompt(row) {
+    const parts = ["prompt","description","ideas"].map(key=>String(row[key] || "").trim()).filter(Boolean);
+    return [...new Set(parts)].join("\n\n");
+}
+
+function renderLrpDispatchSubtasks(parent,row,changed) {
+    const tasks = (row.subtasks || []).map(task=>({...task}));
+    const section = parent.createDiv("lrp-dispatch-subtasks");
+    const head = section.createDiv("lrp-subtask-heading");
+    head.createEl("strong",{text:"子任务"});
+    const count = head.createSpan({cls:"lrp-subtask-count"});
+    const list = section.createDiv("lrp-dispatch-subtask-list");
+    const barRow = section.createDiv("lrp-subtask-progress-row");
+    const barTrack = barRow.createDiv("lrp-subtask-progress-track");
+    const barFill = barTrack.createDiv("lrp-subtask-progress-fill");
+    const barPct = barRow.createSpan({cls:"lrp-subtask-progress-pct",text:"0%"});
+    const collect = () => tasks.filter(task=>task.title.trim()).map(task=>({...task,title:task.title.trim()}));
+    const update = () => {
+        const rows = collect();
+        const done = rows.filter(task=>task.completed).length;
+        const pct = rows.length ? Math.round((100 * done) / rows.length) : 0;
+        count.textContent = done + "/" + rows.length;
+        barFill.style.width = pct + "%";
+        barPct.textContent = pct + "%";
+        barRow.hidden = rows.length === 0;
+    };
+    const add = () => {
+        const task = {id:crypto.randomUUID(),title:"",completed:false};
+        tasks.push(task);
+        renderTask(task).focus();
+    };
+    const renderTask = task => {
+        const line = list.createDiv("lrp-dispatch-subtask" + (task.completed ? " is-done" : ""));
+        const check = line.createEl("input",{cls:"lrp-task-check",attr:{type:"checkbox","aria-label":"标记子任务完成"}});
+        check.checked = Boolean(task.completed);
+        check.onchange = () => {
+            task.completed = check.checked;
+            line.classList.toggle("is-done",check.checked);
+            update();
+            changed();
+        };
+        const name = line.createEl("input",{attr:{type:"text","aria-label":"子任务名称",placeholder:"子任务名称"}});
+        name.value = task.title;
+        name.oninput = () => {task.title=name.value;update();changed();};
+        name.onblur = () => changed(true);
+        name.onkeydown = event => {
+            if (event.key!=="Enter" || event.isComposing) return;
+            event.preventDefault();
+            if (task.title.trim()) add();
+        };
+        lrpDispatchButton(line,"×","移除这条子任务",()=>{
+            tasks.splice(tasks.indexOf(task),1);
+            line.remove();
+            update();
+            changed();
+        });
+        return name;
+    };
+    tasks.forEach(renderTask);
+    update();
+    lrpDispatchButton(head,"+","添加子任务",add,"lrp-card-subtask-add");
+    return collect;
+}
+
+function renderLrpDispatchDetail(parent,plugin,kind,row,onDone,saveProject) {
+    const ai = kind==="ai";
+    const project = kind==="project";
+    const card = parent.createDiv("lrp-dispatch-detail lrp-task-editor");
+    const titleRow = card.createDiv("lrp-editor-title-row");
+    const title = titleRow.createEl("input",{cls:"lrp-task-editor-title",attr:{type:"text","aria-label":"任务名称"}});
+    title.value = row.title;
+    const properties = card.createDiv("lrp-editor-properties");
+    const values = {...row,prompt:getLrpDispatchPrompt(row)};
+    const initial = {...values,subtasks:row.subtasks || []};
+    let baseline = {...row};
+    let timer, queued = Promise.resolve(true);
+    const glyphs = {calendar:"calendar-days",time:"clock",assignee:"bot",effort:"zap",status:"circle-dot"};
+    const property = (key,label,icon,type,options,display,host = properties) => {
+        const details = host.createEl("details",{cls:"lrp-prop"});
+        const toggle = details.createEl("summary",{attr:{"aria-label":label}});
+        const image = toggle.createSpan({cls:"lrp-prop-icon"});
+        obsidian.setIcon(image,glyphs[icon]);
+        const value = toggle.createSpan();
+        const popup = details.createDiv("lrp-prop-picker");
+        const control = popup.createEl(options ? "select" : "input",{attr:options ? {"aria-label":label} : {type,"aria-label":label}});
+        for (const [id,text] of Object.entries(options || {})) control.createEl("option",{value:id,text});
+        control.value = values[key] ?? "";
+        const refresh = () => {
+            value.textContent = display(values[key]) || label;
+            details.dataset.propKey = key;
+            details.dataset.propVal = String(values[key] ?? "");
+            if (key==="assignee") card.dataset.assignee = values[key] || "unassigned";
+        };
+        refresh();
+        const setValue = () => {
+            values[key] = control.value || null;
+            refresh();
+            details.open = false;
+            changed(true);
+        };
+        control.onchange = setValue;
+        if (!options) lrpDispatchButton(popup,"清除","清除" + label,()=>{
+            control.value="";
+            setValue();
+        });
+        details.ontoggle = () => {
+            if (!details.open) return;
+            for (const sibling of card.querySelectorAll("details.lrp-prop[open]")) if (sibling!==details) sibling.open=false;
+            control.focus({preventScroll:true});
+        };
+        return {details,control,refresh};
+    };
+    if (project) {
+        property("scheduledDate","截止日期","calendar","date",null,date=>date?.slice(5).replace("-","/"),titleRow);
+    } else if (!ai) {
+        property("reminderTime","提醒时间","time","time",null,value=>value,titleRow);
+    }
+    if (ai) {
+        const assignees = {...LRP_ASSIGNEES,unassigned:"未分配"};
+        property("assignee","指派给","assignee",null,assignees,id=>assignees[id]);
+        property("effort","预估消耗","effort",null,LRP_EFFORT,id=>LRP_EFFORT[id]);
+        const states = Object.fromEntries(Object.entries(LRP_AI_STATES).map(([key,[,label]])=>[key,label]));
+        property("status","状态","status",null,states,id=>states[id]);
+        const path = card.createEl("input",{cls:"lrp-editor-path",attr:{type:"text",placeholder:"目标项目或路径","aria-label":"目标项目或路径"}});
+        path.value = row.targetPath || "";
+        path.oninput = () => {values.targetPath=path.value;changed();};
+        path.onblur = () => changed(true);
+    }
+    const gather = project ? ()=>[] : renderLrpDispatchSubtasks(card,row,changed);
+    const notes = card.createDiv("lrp-editor-notes");
+    const noteHead = notes.createDiv("lrp-editor-note-head");
+    const tabs = noteHead.createDiv("lrp-editor-note-tabs");
+    const keys = ai ? [["prompt","需求与想法 / Prompt"],["resultSummary","交接摘要"]]
+        : project ? [["description","说明"]] : [["description","说明"],["ideas","想法"]];
+    let editingNote = false;
+    const editNoteBtn = lrpDispatchButton(noteHead,"编辑","编辑说明",()=>{
+        editingNote = !editingNote;
+        showNote();
+        if (editingNote) message.focus();
+    },"lrp-note-edit-btn");
+    const displayBox = notes.createDiv("lrp-note-display");
+    displayBox.onclick = () => { editingNote = true; showNote(); message.focus(); };
+    const message = notes.createEl("textarea",{cls:"lrp-editor-note",attr:{rows:"3"}});
+    let active = keys[0][0];
+    const buttons = new Map();
+    for (const [key,label] of keys) {
+        buttons.set(key,lrpDispatchButton(tabs,label,label,()=>{
+            active=key;
+            showNote();
+        }));
+    }
+    function showNote() {
+        for (const [key,button] of buttons) button.setAttribute("aria-pressed",String(active===key));
+        const text = values[active] || "";
+        message.value = text;
+        message.setAttribute("aria-label",keys.find(([key])=>key===active)[1]);
+        message.placeholder = active==="resultSummary" ? "记录执行结果…" : "写下要点…";
+        displayBox.textContent = text || "无";
+        displayBox.classList.toggle("is-empty", !text);
+        displayBox.hidden = editingNote;
+        message.hidden = !editingNote;
+        editNoteBtn.textContent = editingNote ? "完成" : "编辑";
+    }
+    showNote();
+    message.oninput = () => {values[active]=message.value;changed();};
+    message.onblur = () => {
+        editingNote = false;
+        showNote();
+        changed(true);
+    };
+    title.oninput = () => changed();
+    title.onblur = () => {
+        if (!title.value.trim()) title.value=baseline.title;
+        changed(true);
+    };
+    title.onkeydown = event => {if (event.key==="Enter" && !event.isComposing) title.blur();};
+    const foot = card.createDiv("lrp-editor-foot");
+    const feedback = foot.createSpan({cls:"lrp-editor-feedback",attr:{role:"status"}});
+    function changed(immediate = false) {
+        clearTimeout(timer);
+        if (immediate) void flush();
+        else timer=setTimeout(()=>void flush(),450);
+    }
+    function flush() {
+        clearTimeout(timer);
+        const save = async () => {
+            const draft = {...values,title:title.value.trim() || baseline.title,subtasks:gather()};
+            const keys = ["title","scheduledDate",...(project ? ["description"] : ai ?
+                ["subtasks","assignee","effort","status","targetPath","prompt","resultSummary"] : ["subtasks","reminderTime","description","ideas"])];
+            const changes = {};
+            for (const key of keys) {
+                if (JSON.stringify(draft[key])!==JSON.stringify(initial[key])) changes[key]=draft[key];
+            }
+            if (!Object.keys(changes).length) return true;
+            const merged = Object.hasOwn(changes,"prompt");
+            if (merged) {
+                if (baseline.description) changes.description="";
+                if (baseline.ideas) changes.ideas="";
+            }
+            feedback.textContent="保存中…";
+            try {
+                if (project) await saveProject(baseline,changes);
+                else await plugin.lrpDispatch.patch(kind,baseline,changes,merged ? ["description","ideas"] : []);
+                baseline={...baseline,...changes};
+                Object.assign(initial,changes);
+                feedback.textContent="已保存";
+                return true;
+            } catch (error) {
+                feedback.textContent=error.message;
+                new obsidian.Notice(error.message);
+                return false;
+            }
+        };
+        queued=queued.then(save);
+        return queued;
+    }
+    if (!ai && !project && !row.scheduledDate) {
+        const dispatchers = foot.createDiv("lrp-editor-dispatchers");
+        const buttons = [];
+        for (const assignee of ["codex","antigravity"]) {
+            const button = lrpDispatchButton(dispatchers,"分派给 " + LRP_ASSIGNEES[assignee],"分派给 " + LRP_ASSIGNEES[assignee],async ()=>{
+                buttons.forEach(item=>{item.disabled=true;});
+                try {
+                    if (values.scheduledDate) throw new Error("请先清除计划日期");
+                    if (!await flush()) return;
+                    const current = plugin.lrpDispatch.rows.quick.find(item=>item.id===row.id);
+                    if (!current) throw new Error("待办已不存在");
+                    await plugin.lrpDispatch.promote(current,assignee);
+                    onDone();
+                } catch (error) {new obsidian.Notice(error.message);}
+                finally {buttons.forEach(item=>{item.disabled=false;});}
+            });
+            buttons.push(button);
+        }
+    }
+    return {element:card,flush};
+}
+
+function openLrpDispatchPopover(plugin, kind, row, anchor) {
+    const doc = anchor?.ownerDocument || document;
+    doc.querySelectorAll(".lrp-dispatch-popover").forEach(el => el.remove());
+    if (!anchor?.getBoundingClientRect) {
+        new LrpDispatchDetail(plugin, kind, row).open();
+        return;
+    }
+    const pop = doc.body.createDiv("lrp-dispatch-popover");
+    const head = pop.createDiv("lrp-dispatch-popover-head");
+    head.createSpan({ text: kind === "ai" ? "AI 任务" : "轻待办", cls: "lrp-preview-project" });
+    let editor = null;
+    let closing = false;
+    const close = async () => {
+        if (closing) return;
+        closing = true;
+        try {
+            if (await editor?.flush() !== false) {
+                doc.removeEventListener("pointerdown", onOutside, true);
+                doc.removeEventListener("keydown", onKey, true);
+                pop.remove();
+            }
+        } finally { closing = false; }
+    };
+    const closeBtn = lrpDispatchButton(head, "×", "关闭", close, "lrp-preview-close");
+    closeBtn.setAttribute("aria-label", "关闭");
+    editor = renderLrpDispatchDetail(pop, plugin, kind, row, () => close());
+    const win = doc.defaultView || window;
+    const rect = anchor.getBoundingClientRect();
+    const width = pop.getBoundingClientRect().width;
+    const h = Math.min(pop.scrollHeight || 380, win.innerHeight - 36);
+    const pos = typeof getLrpPreviewPosition === "function"
+        ? getLrpPreviewPosition(rect, width, h, win.innerWidth, win.innerHeight)
+        : { left: Math.min(rect.right + 12, win.innerWidth - width - 14), top: Math.max(14, Math.min(rect.top, win.innerHeight - h - 14)), width, maxHeight: win.innerHeight - 36 };
+    pop.style.left = `${Math.round(pos.left)}px`;
+    pop.style.top = `${Math.round(pos.top)}px`;
+    pop.style.maxHeight = `${Math.round(pos.maxHeight)}px`;
+    const onOutside = (e) => {
+        if (!pop.contains(e.target) && !anchor.contains(e.target)) void close();
+    };
+    const onKey = (e) => { if (e.key === "Escape") void close(); };
+    setTimeout(() => {
+        doc.addEventListener("pointerdown", onOutside, true);
+        doc.addEventListener("keydown", onKey, true);
+    }, 0);
+}
+
+class LrpDispatchDetail extends obsidian.Modal {
+    constructor(plugin,kind,row) {
+        super(plugin.app);
+        this.plugin = plugin;
+        this.kind = kind;
+        this.row = row;
+    }
+    onOpen() {
+        this.setTitle(this.kind==="ai" ? "AI 任务" : "轻待办");
+        applyLrpModalExperience(this,"medium");
+        this.modalEl.addClass("lrp-task-editor-modal");
+        this.editor=renderLrpDispatchDetail(this.contentEl,this.plugin,this.kind,this.row,()=>this.close());
+    }
+    async close() {
+        if (this.closing) return;
+        this.closing = true;
+        try {
+            if (await this.editor?.flush()!==false) super.close();
+        } finally { this.closing=false; }
+    }
+}
+
+function lrpShiftDate(date, days) {
+    const shifted = new Date(date);
+    shifted.setDate(shifted.getDate() + days);
+    return shifted;
+}
+
+function getLrpDispatchDates(anchor, buffer = 0) {
+    return Array.from({length:5 + buffer*2},(_,index)=>lrpShiftDate(anchor,index-1-buffer));
+}
+
+function lrpWeekCode(date) {
+    return "W" + getLrpWeekInfo(date).week;
+}
+
+function lrpShortDate(date) {
+    return (date.getMonth()+1) + "/" + date.getDate();
+}
+
+class LrpDispatchView extends obsidian.ItemView {
+    constructor(leaf, plugin) {
+        super(leaf);
+        this.plugin = plugin;
+        this.anchor = new Date();
+        this.hideDone = false;
+    }
+    getViewType() { return VIEW_TYPE_DISPATCH; }
+    getDisplayText() { return "任务调度台"; }
+    getIcon() { return "list-todo"; }
+    async onOpen() {
+        this.containerEl.empty();
+        this.containerEl.addClass("lrp-dispatch-view");
+        this.unsubscribe = this.plugin.lrpDispatch.subscribe(() => this.render());
+        this.render();
+        await this.plugin.lrpDispatch.refresh();
+    }
+    onClose() {
+        clearTimeout(this.windowTimer);
+        clearTimeout(this.wheelTimer);
+        this.unsubscribe?.();
+        this.finishDrag();
+        this.containerEl.empty();
+    }
+    focusDate(date) {
+        this.anchor = new Date(date + "T12:00:00");
+        this.focusedDate = date;
+        this.recenter = true;
+        this.render();
+    }
+    highlight(target) {
+        if (target===this.dropHighlight) return;
+        this.dropHighlight?.removeClass("is-dispatch-drop");
+        this.dropHighlight = target;
+        target?.addClass("is-dispatch-drop");
+    }
+    finishDrag() {
+        this.highlight(null);
+        this.dragged?.line.removeClass("is-drag-source");
+        this.dragged = null;
+        this.containerEl.removeClass("is-dispatch-dragging");
+    }
+    dropTarget(element, accepts, move) {
+        element.ondragover = event => {
+            if (!this.dragged || !accepts(this.dragged)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            this.highlight(element);
+        };
+        element.ondragleave = event => {
+            if (event.relatedTarget && !element.contains(event.relatedTarget) && this.dropHighlight===element) this.highlight(null);
+        };
+        element.ondrop = async event => {
+            const entry = this.dragged;
+            if (!entry || !accepts(entry)) return;
+            event.preventDefault();
+            this.finishDrag();
+            element.addClass("is-dispatch-saving");
+            try { await move(entry); }
+            catch (error) { new obsidian.Notice(error.message); }
+            finally {
+                element.removeClass("is-dispatch-saving");
+                if (this.renderAfterDrag) this.render();
+            }
+        };
+    }
+    render() {
+        if (this.dragged) {
+            this.renderAfterDrag = true;
+            return;
+        }
+        this.renderAfterDrag = false;
+        const area = this.containerEl;
+        const draft = new Map(Array.from(area.querySelectorAll("[data-draft-key]"))
+            .filter(input => !input.readOnly).map(input=>[input.dataset.draftKey, input.value]));
+        const focusKey = area.contains(area.ownerDocument.activeElement) ? area.ownerDocument.activeElement?.dataset?.draftKey : null;
+        const scrolls = Array.from(area.querySelectorAll(".lrp-dispatch-scroll"), node=>node.scrollLeft);
+        const previousTop = area.querySelector(".lrp-dispatch-main")?.scrollTop || 0;
+        const dayScrolls = new Map(Array.from(area.querySelectorAll(".lrp-dispatch-day-list"),
+            node=>[node.dataset.date,node.scrollTop]));
+        const store = this.plugin.lrpDispatch;
+        const buffer = 21;
+        const dates = getLrpDispatchDates(this.anchor,buffer);
+        const today = getTodayDate$1();
+        const currentWeek = formatLrpWeek(today);
+        const reposition = this.recenter || !area.querySelector(".lrp-dispatch-days-scroll");
+        this.recenter = false;
+        area.empty();
+        let daysScroll, week;
+        const shift = offset => {
+            const step = week.children[1].offsetLeft - week.children[0].offsetLeft;
+            daysScroll.scrollBy({left:offset*step,behavior:"auto"});
+        };
+        renderPlannerHeader(area,this.plugin,{
+            active:"dispatch",
+            buildContext:context=>{
+                const tools = context.createDiv("lrp-dispatch-top-tools");
+                lrpDispatchButton(tools,"‹","前五天",()=>shift(-5),"lrp-dispatch-arrow");
+                lrpDispatchButton(tools,"›","后五天",()=>shift(5),"lrp-dispatch-arrow");
+                lrpDispatchButton(tools,"回到今天","回到今天",()=>{
+                    this.anchor = new Date();
+                    this.focusedDate = null;
+                    this.recenter = true;
+                    this.render();
+                });
+            },
+            buildExtraActions:actions=>{
+                const hide = actions.createEl("label",{cls:"lrp-dispatch-hide"});
+                const check = hide.createEl("input",{attr:{type:"checkbox"}});
+                check.checked = this.hideDone;
+                hide.appendText("隐藏已完成");
+                check.onchange = () => {this.hideDone=check.checked;this.render();};
+                lrpDispatchButton(actions,"刷新","重新读取轻待办与 AI 任务文件",async ()=>{
+                    await store.refresh();
+                    if (!Object.keys(store.errors).length) new obsidian.Notice("已读取任务文件");
+                });
+            },
+        });
+        const main = area.createDiv("lrp-dispatch-main");
+        for (const message of Object.values(store.errors)) main.createEl("p",{text:message,cls:"lrp-dispatch-error"});
+        const visible = (row, kind) => !this.hideDone || !(kind === "quick" ? row.completed : row.status === "done");
+        const renderInput = (parent, key, placeholder, save) => {
+            const input = lrpDispatchInput(parent,placeholder,save);
+            input.dataset.draftKey = key;
+            input.value = draft.get(key) || "";
+            if (key === focusKey) input.focus({preventScroll:true});
+            return input;
+        };
+        daysScroll = main.createDiv({cls:"lrp-dispatch-scroll lrp-dispatch-days-scroll",
+            attr:{tabindex:"0","aria-label":"排期日期，可横向滚动"}});
+        week = daysScroll.createDiv("lrp-dispatch-week");
+        daysScroll.addEventListener("wheel",event=>{
+            if (event.ctrlKey) return;
+            const multiplier = event.deltaMode===1 ? 16 : event.deltaMode===2 ? 120 : 1;
+            const horizontalTrackpad = Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 0;
+            const shiftWheel = event.shiftKey && Math.abs(event.deltaY) > 0;
+            if (!horizontalTrackpad && !shiftWheel) return;
+            event.preventDefault();
+            const delta = horizontalTrackpad ? event.deltaX : event.deltaY;
+            daysScroll.scrollLeft += delta * multiplier;
+        },{passive:false});
+        daysScroll.onscroll=()=>{
+            clearTimeout(this.windowTimer);
+            this.windowTimer=setTimeout(()=>{
+                if (this.dragged || !daysScroll.isConnected || !daysScroll.clientWidth) return;
+                const first = week.children[0].offsetLeft;
+                const step = week.children[1].offsetLeft-first;
+                if (!step) return;
+                const index = Math.round(daysScroll.scrollLeft/step);
+                if (index>4 && index<dates.length-9) return;
+                this.anchor = lrpShiftDate(dates[Math.min(dates.length-1,Math.max(index,0))],1);
+                this.recenter = true;
+                this.render();
+            },220);
+        };
+        for (const date of dates) {
+            const key = toDateStr(date);
+            const dayWeek = formatLrpWeek(date);
+            const startsWeek = date.getDay()===1;
+            const day = week.createDiv("lrp-dispatch-day" + (key===this.focusedDate ? " is-selected" : "") +
+                (key===today ? " is-today" : "") + (dayWeek!==currentWeek ? " is-other-week" : "") +
+                (startsWeek && date!==dates[0] ? " is-week-boundary" : ""));
+            const heading = day.createDiv("lrp-dispatch-day-head");
+            const dateLabel = heading.createDiv("lrp-dispatch-date-label");
+            dateLabel.createEl("strong",{text:DAY_NAMES_SHORT[date.getDay()] + " " + lrpShortDate(date)});
+            dateLabel.createSpan({text:lrpWeekCode(date),cls:"lrp-dispatch-week-badge"});
+            const ai = store.rows.ai.filter(row=>row.scheduledDate===key);
+            renderLrpAiDateHint(heading,ai);
+            const add = () => {
+                const existing = day.querySelector("form input");
+                if (existing) {existing.focus();return;}
+                const input = renderInput(day,key,"新增轻待办",title=>store.add("quick",title,{scheduledDate:key}));
+                day.insertBefore(input.form,day.querySelector(".lrp-dispatch-day-list"));
+                input.focus();
+            };
+            lrpDispatchButton(heading,"+","为 " + key + " 新增轻待办",add,"lrp-dispatch-add");
+            if (draft.get(key) || focusKey===key) renderInput(day,key,"新增轻待办",title=>store.add("quick",title,{scheduledDate:key}));
+            const list = day.createDiv("lrp-dispatch-day-list");
+            list.dataset.date = key;
+            const dayQuick = store.rows.quick.filter(row=>row.scheduledDate===key && visible(row,"quick"))
+                .sort((a,b)=>Number(Boolean(a.completed))-Number(Boolean(b.completed)));
+            const dayAi = ai.filter(row=>visible(row,"ai"))
+                .sort((a,b)=>Number(a.status==="done")-Number(b.status==="done"));
+            const dayAll = [
+                ...dayQuick.map(row=>({kind:"quick",row,done:Boolean(row.completed)})),
+                ...dayAi.map(row=>({kind:"ai",row,done:row.status==="done"})),
+            ].sort((a,b)=>Number(a.done)-Number(b.done));
+            for (const entry of dayAll) renderLrpDispatchItem(list,this.plugin,entry.kind,entry.row,this);
+            list.scrollTop = dayScrolls.get(key) || 0;
+            this.dropTarget(day,({row})=>row.scheduledDate!==key,({kind,row})=>store.patch(kind,row,{scheduledDate:key}));
+        }
+        const pools = main.createDiv("lrp-dispatch-scroll lrp-dispatch-pools-scroll").createDiv("lrp-dispatch-pools");
+        this.expandedPoolItems ||= new Set();
+        for (const [assignee,label] of Object.entries(LRP_ASSIGNEES)) {
+            const pool = pools.createDiv("lrp-dispatch-pool is-pool-" + assignee);
+            pool.createEl("h3",{text:assignee==="unassigned" ? label : label + "池"});
+            const poolBody = pool.createDiv("lrp-dispatch-pool-body");
+            renderInput(poolBody,assignee,assignee==="unassigned" ? "输入待办，按回车" : "新增 " + label + " 任务",
+                title=>assignee==="unassigned" ? store.add("quick",title) : store.add("ai",title,{assignee}));
+            if (assignee==="unassigned") {
+                for (const row of store.rows.quick.filter(row=>!row.scheduledDate && visible(row,"quick"))) {
+                    renderLrpDispatchItem(poolBody,this.plugin,"quick",row,this,null,{set:this.expandedPoolItems,key:"quick:" + row.id,rerender:()=>this.render()});
+                }
+            }
+            for (const row of store.rows.ai.filter(row=>!row.scheduledDate && row.assignee===assignee && visible(row,"ai"))) {
+                renderLrpDispatchItem(poolBody,this.plugin,"ai",row,this,null,{set:this.expandedPoolItems,key:"ai:" + row.id,rerender:()=>this.render()});
+            }
+            this.dropTarget(pool,({kind,row})=>kind==="ai" ? row.assignee!==assignee || Boolean(row.scheduledDate)
+                : assignee==="unassigned" ? Boolean(row.scheduledDate) : !row.scheduledDate,
+                ({kind,row})=>{
+                    if (kind==="ai") return store.patch("ai",row,{assignee,scheduledDate:null});
+                    if (assignee==="unassigned") return store.patch("quick",row,{scheduledDate:null});
+                    return store.promote(row,assignee);
+                });
+        }
+        daysScroll.scrollTo({left:reposition ? week.children[buffer].offsetLeft-week.children[0].offsetLeft : scrolls[0] || 0,behavior:"instant"});
+        pools.parentElement.scrollLeft = scrolls[1] || 0;
+        main.scrollTop = previousTop;
+    }
+}
+
+function renderLrpAiDateHint(parent,rows) {
+    const labels = {codex:"C",antigravity:"A",unassigned:"AI"};
+    for (const [assignee,short] of Object.entries(labels)) {
+        const count = rows.filter(row=>row.assignee===assignee).length;
+        if (count) parent.createSpan({text:short + count,cls:"lrp-dispatch-ai-count lrp-assignee is-" + assignee,
+            attr:{title:(assignee==="unassigned" ? "未分配" : LRP_ASSIGNEES[assignee]) + " " + count}});
+    }
+}
+
+function splitLrpCalendarCode(title) {
+    const text = String(title || "");
+    const match = text.match(/^(RL\d+|[LRE]\d+|\d+[AB])(?=$|[\s：:、.．—–-]|[\u3400-\u9FFF（(])/i);
+    if (!match) return {code:"",title:text};
+    const code = match[0].toUpperCase();
+    const rest = text.slice(match[0].length).replace(/^[\s：:、.．—–-]+/u,"");
+    return {code,title:rest,category:/^R/.test(code) ? "review" : /^E|^\d/.test(code) ? "exam" : "lesson"};
+}
+
+function getLrpCalendarLabel(view, item) {
+    const {task,projectId} = item;
+    const direct = splitLrpCalendarCode(task.title);
+    if (direct.code) return direct;
+    const tasks = view.taskStore.getAllForProject(projectId) || [];
+    const parent = tasks.find(row=>row.id===(task._lrpOwnerId || task.parentId));
+    const inherited = splitLrpCalendarCode(parent?.title);
+    return {...inherited,title:direct.title};
+}
+
+function renderLrpCalendarLabel(view, parent, item, titleClass) {
+    const label = getLrpCalendarLabel(view,item);
+    const title = parent.createSpan({cls:titleClass});
+    if (label.code) {
+        title.createSpan({text:label.code,cls:"lrp-calendar-code is-" + label.category});
+        if (label.title) title.appendText(" ");
+    }
+    title.appendText(label.title || (label.code ? "" : "未命名任务"));
+    return title;
+}
+
+function getLrpCalendarDispatchEntries(view,date,includeCompleted = false) {
+    const store = view.plugin.lrpDispatch;
+    if (!store) return [];
+    const search = view.currentFilters.search.trim().toLowerCase();
+    return ["quick","ai"].flatMap(kind=>store.rows[kind].flatMap(row=>{
+        const done = kind==="quick" ? Boolean(row.completed) : row.status==="done";
+        const matches = row.scheduledDate===date && (includeCompleted || view.currentFilters.showCompleted || !done)
+            && (!search || row.title.toLowerCase().includes(search));
+        return matches ? [{kind,row,done}] : [];
+    })).sort((a,b)=>Number(a.done)-Number(b.done));
+}
+
+function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag = false,completedSink = null) {
+    const store = view.plugin.lrpDispatch;
+    if (!store) return;
+    const drafts = view.calendarQuickDrafts ||= new Map();
+    let section;
+    const getSection = () => {
+        if (section) return section;
+        const slot = parent.createDiv("lrp-calendar-dispatch");
+        if (addHost?.parentElement===parent) addHost.after(slot);
+        else parent.prepend(slot);
+        return section = slot;
+    };
+    const openInput = (focus) => {
+        const slot = getSection();
+        const existing = slot.querySelector("input[type=text]");
+        if (existing) {if (focus) existing.focus();return;}
+        const input = lrpDispatchInput(slot,"新增轻待办",async title=>{
+            drafts.delete(date);
+            try { await store.add("quick",title,{scheduledDate:date}); }
+            catch (error) { drafts.set(date,title);throw error; }
+        });
+        slot.prepend(input.parentElement);
+        if (focus) input.focus();
+        input.value = drafts.get(date) || "";
+        input.oninput = () => {
+            if (input.value) drafts.set(date,input.value);
+            else drafts.delete(date);
+        };
+    };
+    if (addHost) lrpDispatchButton(addHost,"+","为 " + date + " 新增轻待办",()=>openInput(true),"lrp-dispatch-add lrp-calendar-add");
+    if (drafts.has(date)) openInput(false);
+    for (const {kind,row,done} of getLrpCalendarDispatchEntries(view,date)) {
+        const host = (done && completedSink) ? completedSink : getSection();
+        const line = renderLrpDispatchItem(host,view.plugin,kind,row,null,
+            openDetail ? anchor=>openDetail(kind,row,anchor) : null);
+        if (flowDrag) bindLrpFlowDrag(view,line,kind,row);
+    }
+}
+
+function bindLrpFlowDrag(view,line,kind,row) {
+    line.dataset.flowItem = kind + ":" + row.id;
+    line.draggable = true;
+    line.ondragstart = event => {
+        view.flowDragged = {kind,row,line};
+        line.addClass("is-drag-source");
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain",row.title);
+    };
+    line.ondragend = ()=>clearLrpFlowDrag(view);
+}
+
+function clearLrpFlowDrag(view) {
+    view.flowDragged?.line.removeClass("is-drag-source");
+    view.flowDragged = null;
+    view.flowDropHighlight?.removeClass("is-flow-drop");
+    view.flowDropHighlight = null;
+    if (view.flowDeferredRender) view.render();
+}
+
+function bindLrpFlowDrop(view,target,date) {
+    const nativeOver = target.ondragover;
+    const nativeLeave = target.ondragleave;
+    const nativeDrop = target.ondrop;
+    target.ondragover = event => {
+        if (!view.flowDragged) return nativeOver?.(event);
+        if ((view.flowDragged.row.scheduledDate || null)===date) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (view.flowDropHighlight!==target) {
+            view.flowDropHighlight?.removeClass("is-flow-drop");
+            view.flowDropHighlight = target;
+            target.addClass("is-flow-drop");
+        }
+    };
+    target.ondragleave = event => {
+        if (!view.flowDragged) return nativeLeave?.(event);
+        if (event.relatedTarget && !target.contains(event.relatedTarget) && view.flowDropHighlight===target) {
+            target.removeClass("is-flow-drop");
+            view.flowDropHighlight=null;
+        }
+    };
+    target.ondrop = async event => {
+        const entry = view.flowDragged;
+        if (!entry) return nativeDrop?.(event);
+        if ((entry.row.scheduledDate || null)===date) return;
+        event.preventDefault();
+        const {kind,row} = entry;
+        clearLrpFlowDrag(view);
+        try {
+            if (await view.flowEditor?.flush()===false) return;
+            const latest = view.plugin.lrpDispatch.rows[kind].find(item=>item.id===row.id);
+            if (!latest || latest.scheduledDate!==row.scheduledDate) throw new Error("排期已变化，请重新拖动");
+            await view.plugin.lrpDispatch.patch(kind,row,{scheduledDate:date});
+            if (view.flowSelection?.id===row.id && view.flowSelection.kind===kind) {
+                renderLrpFlowDetail(view,view.flowPanel);
+            }
+        } catch (error) {new obsidian.Notice(error.message);}
+    };
+}
+
+function renderLrpFlowPending(view,sidebar,openDetail) {
+    const store = view.plugin.lrpDispatch;
+    if (!store) return;
+    const pending = sidebar.createDiv("lrp-flow-pending");
+    pending.createEl("h3",{text:"待安排"});
+    bindLrpFlowDrop(view,pending,null);
+    const work = pending.createDiv("lrp-flow-pending-entry");
+    const type = work.createEl("select",{attr:{"aria-label":"新增待安排任务的类型"}});
+    for (const [value,text] of [["quick","轻待办"],["codex","Codex"],["antigravity","Antigravity"]]) {
+        type.createEl("option",{value,text});
+    }
+    type.value = view.flowPendingType || "quick";
+    type.onchange = () => {view.flowPendingType=type.value;};
+    const input = lrpDispatchInput(work,"新增任务，按回车",async title=>{
+        view.flowPendingDraft = "";
+        try {
+            if (type.value==="quick") await store.add("quick",title);
+            else await store.add("ai",title,{assignee:type.value});
+        } catch (error) {view.flowPendingDraft=title;throw error;}
+    });
+    input.value = view.flowPendingDraft || "";
+    input.oninput = () => {view.flowPendingDraft=input.value;};
+    const wasFocused = view.flowPendingFocus;
+    if (wasFocused) input.focus({preventScroll:true});
+    const list = pending.createDiv("lrp-flow-pending-list");
+    for (const kind of ["quick","ai"]) {
+        for (const row of store.rows[kind]) {
+            if (row.scheduledDate || row.completed || row.status==="done") continue;
+            const line = renderLrpDispatchItem(list,view.plugin,kind,row,null,anchor=>openDetail(kind,row,anchor));
+            if (kind === "quick") {
+                const removeButton = line.lastElementChild;
+                removeButton.before(line.createSpan({text:"待办",cls:"lrp-quick-badge"}));
+            }
+            bindLrpFlowDrag(view,line,kind,row);
+        }
+    }
+    list.scrollTop = view.flowPendingScroll || 0;
+}
+
+function renderLrpFlowDetail(view,panel) {
+    panel.empty();
+    panel.style.removeProperty("--lrp-project-color");
+    view.flowEditor = null;
+    const selection = view.flowSelection;
+    if (!selection) {
+        const date = toDateStr(view.weekAnchor);
+        panel.createEl("h3",{text:date + " · 当日概况"});
+        const count = view.getTasksForDate(date).length;
+        const dispatch = view.plugin.lrpDispatch?.rows;
+        const quick = dispatch?.quick.filter(row=>row.scheduledDate===date).length || 0;
+        const ai = dispatch?.ai.filter(row=>row.scheduledDate===date).length || 0;
+        panel.createDiv({text:"项目 " + count + " · 待办 " + quick + " · AI " + ai,cls:"lrp-flow-overview"});
+        panel.createDiv({text:"选中条目查看详情",cls:"lrp-flow-detail-hint"});
+        return;
+    }
+    const close = async () => {
+        if (await view.flowEditor?.flush()===false) return;
+        view.flowSelection = null;
+        renderLrpFlowDetail(view,panel);
+    };
+    const heading = panel.createDiv("lrp-flow-detail-head");
+    if (selection.kind!=="project") {
+        const row = view.plugin.lrpDispatch.rows[selection.kind].find(row=>row.id===selection.id);
+        if (!row) return close();
+        heading.createEl("h3",{text:selection.kind==="ai" ? "AI 任务" : "轻待办"});
+        view.flowEditor = renderLrpDispatchDetail(panel,view.plugin,selection.kind,row,()=>{
+            const promoted = view.plugin.lrpDispatch.rows.ai.find(item=>item.id===row.id);
+            if (promoted) view.flowSelection = {kind:"ai",id:row.id};
+            renderLrpFlowDetail(view,panel);
+        });
+        return;
+    }
+    const target = getLrpTaskTarget(view.plugin,selection.task);
+    if (!target) return close();
+    const projectColor = target.project.calendarColor || "#7B5BC4";
+    panel.style.setProperty("--lrp-project-color", projectColor);
+    heading.createSpan({text:target.project.name,cls:"lrp-preview-project"});
+    const reference = selection.task;
+    const editable = task=>({title:task.title,description:task.description || "",scheduledDate:task.dueDate || null});
+    const saveProject = async (baseline,changes)=>{
+        const latest = getLrpTaskTarget(view.plugin,reference);
+        if (!latest) throw new Error("任务已不存在");
+        const values = editable(latest.task);
+        const partial = {};
+        for (const [key,value] of Object.entries(changes)) {
+            if (values[key]!==baseline[key] && values[key]!==value) throw new Error("任务已变化，请重新打开详情");
+            partial[key==="scheduledDate" ? "dueDate" : key] = value ?? "";
+        }
+        await updateLrpCalendarTask(view.taskStore,reference,partial);
+    };
+    view.flowEditor = renderLrpDispatchDetail(panel,view.plugin,"project",editable(target.task),null,saveProject);
+    const editorEl = view.flowEditor.element;
+    const titleRowEl = editorEl.querySelector(".lrp-editor-title-row");
+    const notesEl = editorEl.querySelector(".lrp-editor-notes");
+    const metaSection = editorEl.createDiv("lrp-flow-project-rich");
+    const chips = metaSection.createDiv("lrp-preview-chips");
+    renderLrpTaskStatus(chips,view.plugin,reference,target.tasks);
+    if (target.task.priority) chips.createSpan({text:`优先级：${lrpText(target.task.priority)}`,cls:"lrp-preview-meta-text"});
+    const bucket = (target.project.buckets || []).find(b=>b.id===(target.owner?.bucketId || target.task.bucketId));
+    if (bucket?.name) chips.createSpan({text:bucket.name,cls:"lrp-preview-meta-text"});
+    const projectTags = getLrpProjectTags(view.plugin.settings, target.project.id);
+    for (const tag of projectTags) {
+        const t = chips.createSpan({text:tag.name,cls:"lrp-project-summary-tag"});
+        t.style.backgroundColor = tag.color;
+        t.style.color = "#000";
+    }
+    const sched = getLrpTaskSchedule(target.task, target.project);
+    if (sched.start || sched.end) {
+        const rangeText = `${sched.start || "—"} → ${sched.end || "—"}${sched.week && sched.week!=="—" ? " · " + sched.week : ""}`;
+        metaSection.createDiv({text:rangeText,cls:"lrp-preview-date-line"});
+    }
+    renderLrpPreviewTaskContext(metaSection,view.plugin,target);
+    if (titleRowEl && notesEl) titleRowEl.after(metaSection);
+}
+
+function renderLrpFlow(view, wrapper, renderVersion) {
+    const today = getTodayDate$1();
+    const selected = toDateStr(view.weekAnchor);
+    const week = getWeekDates(view.weekAnchor);
+    const firstShown = lrpShiftDate(week[0],-2);
+    const days = Array.from({length:9},(_,index)=>lrpShiftDate(firstShown,index));
+    const records = wrapper.createDiv("lrp-calendar-flow");
+    const panel = view.flowPanel || records.createEl("aside",{cls:"lrp-flow-detail",attr:{"aria-label":"详情与编辑"}});
+    const markSelected = () => {
+        const selection = view.flowSelection;
+        const key = selection && selection.kind + ":" + selection.id;
+        for (const row of records.querySelectorAll("[data-flow-item]")) {
+            row.classList.toggle("is-flow-selected", row.dataset.flowItem===key);
+        }
+    };
+    const openDetail = async (kind,row,anchor) => {
+        const available = panel.ownerDocument.defaultView.getComputedStyle(panel).display!=="none";
+        if (!available) {
+            if (kind==="project") view.plugin.openTaskDetail(row,{anchor});
+            else new LrpDispatchDetail(view.plugin,kind,row).open();
+            return;
+        }
+        if (view.flowSelection?.kind===kind && view.flowSelection.id===row.id) return;
+        if (await view.flowEditor?.flush()===false || !panel.isConnected) return;
+        view.flowSelection = {kind,id:row.id,task:kind==="project" ? row : null};
+        renderLrpFlowDetail(view,panel);
+        markSelected();
+    };
+    view.flowMonth ||= new Date(view.weekAnchor);
+    const year = view.flowMonth.getFullYear();
+    const month = view.flowMonth.getMonth();
+    const first = getWeekDates(new Date(year,month,1))[0];
+    const last = getWeekDates(new Date(year,month+1,0))[6];
+    const sidebar = records.createDiv("lrp-flow-sidebar");
+    const mini = sidebar.createDiv("lrp-flow-month");
+    const nav = mini.createDiv("lrp-flow-month-nav");
+    function changeMonth(offset) {
+        view.flowMonth = new Date(year,month+offset,1);
+        view.render();
+    }
+    lrpDispatchButton(nav,"‹","上个月",()=>changeMonth(-1));
+    nav.createEl("strong",{text:year + " 年 " + (month+1) + " 月"});
+    lrpDispatchButton(nav,"›","下个月",()=>changeMonth(1));
+    const grid = mini.createDiv("lrp-flow-month-grid");
+    for (const name of ["一","二","三","四","五","六","日"]) grid.createSpan({text:name});
+    const monthMap = view.getMonthTaskMap(view.flowMonth);
+    const store = view.plugin.lrpDispatch;
+    for (let date = first; date <= last; date = lrpShiftDate(date,1)) {
+        const key = toDateStr(date);
+        const hasTasks = monthMap.get(key)?.length || store?.rows.quick.some(row=>row.scheduledDate===key)
+            || store?.rows.ai.some(row=>row.scheduledDate===key);
+        const button = lrpDispatchButton(grid,String(date.getDate()),key,async ()=>{
+            if (await view.flowEditor?.flush()===false) return;
+            view.weekAnchor = new Date(date);
+            view.flowMonth = new Date(date);
+            view.flowJump = key;
+            view.flowSelection = null;
+            view.savedScrollTop = view.savedScrollLeft = null;
+            view.render();
+        }, (date.getMonth()!==month ? "is-outside " : "") + (hasTasks ? "has-tasks " : "") +
+            (key===today ? "is-today " : "") + (key===selected ? "is-selected" : ""));
+        button.setAttribute("aria-pressed",String(key===selected));
+    }
+    renderLrpFlowPending(view,sidebar,openDetail);
+    const list = records.createDiv("myday-content lrp-flow-list");
+    view.restoreScroll(list,renderVersion);
+    const map = view.getWeekTaskMap();
+    const tomorrow = toDateStr(lrpShiftDate(new Date(),1));
+    const yesterday = toDateStr(lrpShiftDate(new Date(),-1));
+    const beforeYesterday = toDateStr(lrpShiftDate(new Date(),-2));
+    const openedCompletedDays = view.flowCompletedDays ||= new Set();
+    let jumpTarget;
+    for (const date of days) {
+        const key = toDateStr(date);
+        const section = list.createDiv("lrp-flow-day");
+        section.dataset.date = key;
+        const label = key===today ? "今天" : key===tomorrow ? "明天" : key===yesterday ? "昨天" : key===beforeYesterday ? "前天" : "星期" + ["日","一","二","三","四","五","六"][date.getDay()];
+        const heading = section.createDiv("lrp-flow-day-head");
+        heading.createEl("h3",{text:label + " · " + lrpShortDate(date)});
+        view.attachLrpCalendarDropTarget(section,key);
+        bindLrpFlowDrop(view,section,key);
+        const doneSink = section.createDiv("lrp-completed-sink");
+        renderLrpCalendarDispatch(view,section,key,heading,openDetail,true,doneSink);
+        const items = map.get(key) || view.getTasksForDate(key);
+        const tasks = section.createDiv("lrp-flow-project-items");
+        const flowSorted = sortTasks(view.applyFilters(items));
+        for (const item of flowSorted) {
+            const isDone = getLrpTaskState(view.plugin,item.task).done;
+            const card = view.renderWeekCard(isDone ? doneSink : tasks,item,anchor=>openDetail("project",item.task,anchor),true);
+            card.dataset.flowItem = "project:" + item.task.id;
+        }
+        const completedCount = doneSink.children.length;
+        if (completedCount >= 4) {
+            const group = section.createEl("details",{cls:"lrp-flow-completed"});
+            group.open = openedCompletedDays.has(key);
+            group.createEl("summary",{text:`已完成 ${completedCount} 项`});
+            group.appendChild(doneSink);
+            group.ontoggle = () => {
+                if (group.open) openedCompletedDays.add(key);
+                else openedCompletedDays.delete(key);
+            };
+        } else {
+            section.appendChild(doneSink);
+            doneSink.hidden = completedCount === 0;
+        }
+        if (key===view.flowJump) jumpTarget=section;
+    }
+    if (jumpTarget) requestAnimationFrame(()=>{
+        if (view.renderVersion!==renderVersion || !list.isConnected) return;
+        list.scrollTop += jumpTarget.getBoundingClientRect().top - list.getBoundingClientRect().top - 6;
+        view.flowJump=null;
+    });
+    records.appendChild(panel);
+    const selection = view.flowSelection;
+    if (selection && selection.kind!=="project" &&
+        !store?.rows[selection.kind]?.some(row=>row.id===selection.id)) {
+        view.flowSelection = null;
+    }
+    if (!view.flowPanel || !view.flowSelection) renderLrpFlowDetail(view,panel);
+    view.flowPanel = panel;
+    markSelected();
+}
+
+const LRP_DAY_MOODS = [
+    ["great", "✨ 很顺"],
+    ["good", "👌 还行"],
+    ["push", "💪 加油"],
+    ["tired", "😮‍💨 偏累"],
+];
+
+function getLrpDayMoods(plugin) {
+    return (plugin.settings.lrpDayMoods && typeof plugin.settings.lrpDayMoods === "object")
+        ? plugin.settings.lrpDayMoods : {};
+}
+
+async function setLrpDayMood(plugin, date, mood) {
+    plugin.settings.lrpDayMoods = { ...getLrpDayMoods(plugin) };
+    if (mood) plugin.settings.lrpDayMoods[date] = mood;
+    else delete plugin.settings.lrpDayMoods[date];
+    await plugin.saveSettings();
+}
+
+class LrpMonthProjectModal extends obsidian.Modal {
+    constructor(view, stat, monthLabel) {
+        super(view.plugin.app);
+        this.view = view;
+        this.stat = stat;
+        this.monthLabel = monthLabel;
+    }
+    onOpen() {
+        applyLrpModalExperience(this, "medium");
+        this.modalEl.addClass("lrp-month-project-modal");
+        const content = this.contentEl;
+        content.empty();
+        content.style.setProperty("--lrp-project-color", this.stat.color);
+        const head = content.createDiv("lrp-month-project-modal-head");
+        const titleWrap = head.createDiv("lrp-month-project-modal-title");
+        const dot = titleWrap.createSpan({ cls: "lrp-month-rhythm-dot" });
+        dot.style.background = this.stat.color;
+        titleWrap.createEl("h3", { text: `${this.stat.name} · ${this.monthLabel}` });
+        const pct = this.stat.total ? Math.round((100 * this.stat.done) / this.stat.total) : 0;
+        head.createSpan({ text: `已完成 ${this.stat.done} / ${this.stat.total}（${pct}%）`, cls: "lrp-month-project-modal-stat" });
+        const track = content.createDiv("lrp-month-rhythm-track lrp-month-project-modal-bar");
+        const fill = track.createDiv("lrp-month-rhythm-fill");
+        fill.style.width = `${pct}%`;
+        fill.style.background = this.stat.color;
+        const list = content.createDiv("lrp-month-project-modal-list");
+        const sorted = [...this.stat.items].sort((a, b) => a.date.localeCompare(b.date));
+        for (const entry of sorted) {
+            const row = list.createDiv("lrp-month-project-modal-row" + (entry.done ? " is-done" : ""));
+            const check = row.createEl("input", { cls: "lrp-task-check", attr: { type: "checkbox", "aria-label": "完成 " + entry.item.task.title } });
+            check.checked = Boolean(entry.done);
+            check.onchange = async () => {
+                await updateLrpCalendarTask(this.view.taskStore, entry.item.task, {
+                    completed: check.checked,
+                    status: check.checked ? "Completed" : "Not Started",
+                });
+                entry.done = check.checked;
+                row.classList.toggle("is-done", check.checked);
+            };
+            row.createSpan({ text: entry.short, cls: "lrp-month-milestone-date" });
+            renderLrpCalendarLabel(this.view, row, entry.item, "lrp-month-project-modal-name");
+            row.onclick = (e) => {
+                if (e.target === check) return;
+                this.view.plugin.openTaskDetail(entry.item.task, { anchor: row });
+            };
+        }
+    }
+    onClose() { this.contentEl.empty(); }
+}
+
+function renderLrpMonthStarMap(view,wrapper,renderVersion) {
+    const year = view.monthAnchor.getFullYear();
+    const month = view.monthAnchor.getMonth();
+    const today = getTodayDate$1();
+    const map = view.getMonthTaskMap();
+    const first = getWeekDates(new Date(year,month,1))[0];
+    const last = getWeekDates(new Date(year,month+1,0))[6];
+    const selected = view.monthSelection && map.has(view.monthSelection) ? view.monthSelection :
+        view.monthAnchor.getMonth()===new Date().getMonth() && year===new Date().getFullYear() ? today : toDateStr(new Date(year,month,1));
+    const layout = wrapper.createDiv("lrp-month-star-layout");
+    const calCard = layout.createDiv("lrp-month-cal-card");
+    const scroll = calCard.createDiv("myday-month-scroll");
+    view.restoreScroll(scroll,renderVersion);
+    const grid = scroll.createDiv("lrp-month-star-grid");
+    grid.createDiv({cls:"lrp-month-week-heading",text:"周"});
+    for (const name of [...DAY_NAMES_SHORT.slice(1), DAY_NAMES_SHORT[0]]) grid.createDiv({text:name,cls:"myday-month-day-name"});
+    const dayPanel = layout.createDiv("lrp-month-day-panel");
+    const moods = getLrpDayMoods(view.plugin);
+    const dayButtons = new Map();
+    const renderDay = date => {
+        const previousScroll = dayPanel.querySelector?.(".lrp-month-day-items")?.scrollTop || 0;
+        dayPanel.empty();
+        const heading = dayPanel.createDiv("lrp-month-day-header");
+        const dateValue = new Date(date + "T12:00:00");
+        const dispatchEntries = getLrpCalendarDispatchEntries(view,date,true);
+        const allProjects = view.applyFilters(map.get(date) || [], true);
+        const totalCount = dispatchEntries.length + allProjects.length;
+        const doneCount = dispatchEntries.filter(e=>e.done).length + allProjects.filter(item=>getLrpTaskState(view.plugin,item.task).done).length;
+        const titleGroup = heading.createDiv("lrp-month-day-title-group");
+        titleGroup.createEl("h3",{text:DAY_NAMES_SHORT[dateValue.getDay()] + " · " + lrpShortDate(dateValue)});
+        titleGroup.createSpan({text:`${doneCount}/${totalCount} 项`,cls:"lrp-month-day-badge"});
+        const currentMood = getLrpDayMoods(view.plugin)[date] || "";
+        const moodControl = heading.createEl("details",{cls:"lrp-day-mood-control"});
+        moodControl.createEl("summary",{text:LRP_DAY_MOODS.find(([id])=>id===currentMood)?.[1] || "记录状态"});
+        const moodWrap = moodControl.createDiv("lrp-day-mood-bar");
+        for (const [id, label] of LRP_DAY_MOODS) {
+            const btn = moodWrap.createEl("button", {
+                text: label,
+                cls: "lrp-day-mood-btn" + (currentMood === id ? " is-active" : ""),
+                attr: { type: "button", "aria-pressed": String(currentMood === id) },
+            });
+            btn.onclick = async () => {
+                const next = currentMood === id ? "" : id;
+                await setLrpDayMood(view.plugin, date, next);
+                const cell = dayButtons.get(date);
+                const badge = cell?.querySelector(".lrp-month-star-mood");
+                if (badge) {
+                    const mood = LRP_DAY_MOODS.find(([k]) => k === next)?.[1] || "";
+                    badge.textContent = mood.split(" ")[0];
+                    badge.className = "lrp-month-star-mood" + (mood ? " has-mood is-mood-" + next : "");
+                    if (mood) badge.setAttribute("title",mood);
+                    else badge.removeAttribute("title");
+                }
+                renderDay(date);
+            };
+        }
+        const items = dayPanel.createDiv("lrp-month-day-items");
+        const visibleDispatch = getLrpCalendarDispatchEntries(view,date);
+        const visibleProject = view.applyFilters(map.get(date) || []);
+        const dispatchSlot = items.createDiv("lrp-month-dispatch-group");
+        if (visibleDispatch.length) dispatchSlot.createDiv({text:"轻待办 · AI",cls:"lrp-month-section-label"});
+        const dispatchListHost = dispatchSlot.createDiv("lrp-month-dispatch-list");
+        renderLrpCalendarDispatch(view,dispatchListHost,date,heading);
+        if (visibleProject.length) {
+            const projectWrap = items.createDiv("lrp-month-project-wrap");
+            if (visibleDispatch.length) projectWrap.createDiv({text:"长期项目",cls:"lrp-month-section-label"});
+            const projectBox = projectWrap.createDiv("lrp-month-project-group");
+            const monthSorted = sortTasks(visibleProject).sort((a,b)=>
+                Number(getLrpTaskState(view.plugin,a.task).done)-Number(getLrpTaskState(view.plugin,b.task).done)
+            );
+            for (const item of monthSorted) view.renderWeekCard(projectBox,item,null,true);
+        }
+        if (!visibleProject.length && !visibleDispatch.length) {
+            items.createDiv({text:"这天暂无安排",cls:"lrp-flow-detail-hint"});
+        }
+        items.scrollTop = previousScroll;
+    };
+    let active;
+    const projectStats = new Map();
+    const milestones = [];
+    for (let date=first;date<=last;date=lrpShiftDate(date,1)) {
+        const key = toDateStr(date);
+        const inMonth = date.getMonth()===month;
+        if (date.getDay()===1) {
+            lrpDispatchButton(grid,lrpWeekCode(date),"打开 " + formatLrpWeek(date),()=>{
+                view.viewMode="week";
+                view.weekAnchor=new Date(date);
+                view.savedScrollTop=0;
+                view.savedScrollLeft=0;
+                view.render();
+            },"lrp-month-week-link");
+        }
+        const rawProject = view.applyFilters(map.get(key) || [],true);
+        const project = rawProject.map(item=>{
+            const isDone = getLrpTaskState(view.plugin,item.task).done;
+            const color = getProjectCalendarColor(view.plugin.settings.projects || [],item.projectId);
+            const label = getLrpCalendarLabel(view,item);
+            const important = isUrgentPriority(item.task.priority) || label.category==="exam";
+            if (inMonth) {
+                const stat = projectStats.get(item.projectId) || {id:item.projectId,name:item.projectName,color,total:0,done:0,items:[]};
+                stat.total++;
+                if (isDone) stat.done++;
+                stat.items.push({date:key,short:lrpShortDate(date),item,done:isDone});
+                projectStats.set(item.projectId,stat);
+                if (important && !isDone) milestones.push({date:key,short:lrpShortDate(date),title:item.task.title,color,category:label.category});
+            }
+            return {done:isDone,color,important};
+        });
+        const other = getLrpCalendarDispatchEntries(view,key,true).map(({kind,row,done})=>({
+            done,color:{codex:"#2e66c2",antigravity:"#d4941a"}[kind==="ai" ? row.assignee : ""] || "#b4a3bf",
+        }));
+        const markers = [...project,...other];
+        const done = markers.filter(item=>item.done).length;
+        const button = grid.createEl("button",{cls:"lrp-month-star-day" +
+            (!inMonth ? " is-outside" : "") + (key===today ? " is-today" : "") +
+            (markers.length>0 && done===markers.length ? " is-complete" : ""),
+            attr:{type:"button",title:lrpShortDate(date) + " · 共 " + markers.length + " 项，已完成 " + done + " 项",
+                "aria-label":key + "，" + markers.length + "项任务，已完成" + done + "个","aria-pressed":String(key===selected)}});
+        dayButtons.set(key,button);
+        if (key===selected) active=button;
+        view.attachLrpCalendarDropTarget(button,key);
+        const numRow = button.createSpan({cls:"lrp-month-star-top"});
+        numRow.createSpan({text:String(date.getDate()),cls:"lrp-month-star-number"});
+        const moodId = moods[key];
+        const moodIcon = moodId ? (LRP_DAY_MOODS.find(([k]) => k === moodId)?.[1].split(" ")[0] || "") : "";
+        const moodSpan = numRow.createSpan({text:moodIcon,cls:"lrp-month-star-mood" + (moodIcon ? " has-mood is-mood-" + moodId : "")});
+        if (moodId) moodSpan.setAttribute("title", LRP_DAY_MOODS.find(([k]) => k === moodId)?.[1] || "");
+        const field = button.createSpan({cls:"lrp-month-star-dots","attr":{"aria-hidden":"true"}});
+        for (const marker of markers) {
+            const dot = field.createSpan({cls:"lrp-month-star-dot" + (marker.done ? " is-done" : "") +
+                (marker.important ? " is-important" : "")});
+            dot.style.setProperty("--lrp-dot-color",marker.color);
+        }
+        if (markers.length) {
+            const pct = (100 * done) / markers.length;
+            const tier = pct >= 100 ? " is-full" : pct >= 40 ? " is-mid" : " is-low";
+            const line = button.createSpan({cls:"lrp-month-star-progress" + tier,attr:{"aria-hidden":"true"}});
+            line.style.setProperty("--lrp-day-progress",pct + "%");
+        }
+        button.onclick = () => {
+            view.monthSelection=key;
+            active?.setAttribute("aria-pressed","false");
+            button.setAttribute("aria-pressed","true");
+            active=button;
+            renderDay(key);
+        };
+    }
+    const monthLabel = `${month+1}月`;
+    const focusCard = layout.createDiv("lrp-month-summary-card lrp-month-focus-card");
+    const focusHead = focusCard.createEl("button",{cls:"lrp-month-summary-head lrp-month-focus-toggle",attr:{type:"button",title:"点击在上方日历上高亮所有考验与重点日期","aria-pressed":"false"}});
+    focusHead.createSpan({text:`${monthLabel}考验与重点节点`});
+    const focusHint = focusHead.createSpan({text:`共 ${milestones.length} 项 · 点此高亮日历`,cls:"lrp-month-summary-count"});
+    let highlighted = false;
+    const milestoneDates = new Set(milestones.map(m=>m.date));
+    focusHead.onclick = () => {
+        highlighted = !highlighted;
+        focusHead.setAttribute("aria-pressed", String(highlighted));
+        focusCard.classList.toggle("is-highlighting", highlighted);
+        focusHint.textContent = highlighted ? `已高亮 ${milestoneDates.size} 天 · 再点取消` : `共 ${milestones.length} 项 · 点此高亮日历`;
+        for (const [k, btn] of dayButtons) {
+            btn.classList.toggle("is-milestone-highlight", highlighted && milestoneDates.has(k));
+        }
+    };
+    const focusBody = focusCard.createDiv("lrp-month-summary-body lrp-month-focus-grid");
+    if (!milestones.length) {
+        focusBody.createDiv({text:"本月暂无未完成的考验或高优节点",cls:"lrp-flow-detail-hint"});
+    } else {
+        for (const item of milestones) {
+            const btn = focusBody.createEl("button",{cls:"lrp-month-milestone-row",attr:{type:"button"}});
+            btn.createSpan({text:item.short,cls:"lrp-month-milestone-date"});
+            btn.createSpan({text:item.category==="exam" ? "考验" : "重点",cls:"lrp-month-milestone-tag" + (item.category==="exam" ? " is-exam" : "")});
+            btn.createSpan({text:item.title,cls:"lrp-month-milestone-title"});
+            btn.onclick = () => dayButtons.get(item.date)?.click();
+        }
+    }
+    const rhythmCard = layout.createDiv("lrp-month-summary-card lrp-month-rhythm-card");
+    rhythmCard.createEl("h3",{text:`${monthLabel}项目节奏`,cls:"lrp-month-summary-head"});
+    const rhythmBody = rhythmCard.createDiv("lrp-month-summary-body");
+    const sortedProjects = [...projectStats.values()].sort((a,b)=>b.total-a.total);
+    if (!sortedProjects.length) {
+        rhythmBody.createDiv({text:"本月暂无长期项目安排",cls:"lrp-flow-detail-hint"});
+    } else {
+        for (const stat of sortedProjects) {
+            const row = rhythmBody.createEl("button",{cls:"lrp-month-rhythm-row",attr:{type:"button",title:`查看 ${stat.name} 本月任务详情`}});
+            const dot = row.createSpan({cls:"lrp-month-rhythm-dot"});
+            dot.style.background = stat.color;
+            row.createSpan({text:stat.name,cls:"lrp-month-rhythm-name"});
+            const track = row.createDiv("lrp-month-rhythm-track");
+            const fill = track.createDiv("lrp-month-rhythm-fill");
+            fill.style.width = `${Math.round(100*stat.done/stat.total)}%`;
+            fill.style.background = stat.color;
+            row.createSpan({text:`${stat.done}/${stat.total}`,cls:"lrp-month-rhythm-num"});
+            row.onclick = () => new LrpMonthProjectModal(view, stat, monthLabel).open();
+        }
+    }
+    renderDay(selected);
 }
 
 module.exports = ProjectPlannerPlugin;

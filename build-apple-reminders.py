@@ -20,7 +20,7 @@ info = {
     'CFBundleShortVersionString': '1.0',
     'LSMinimumSystemVersion': '14.0',
     'LSUIElement': True,
-    'NSRemindersFullAccessUsageDescription': '将 Long Range Planner 有日期的任务与子任务同步到提醒事项和日历，并双向同步完成状态。不会导入其他待办。',
+    'NSRemindersFullAccessUsageDescription': '将有日期的项目任务和轻待办同步到提醒事项，并双向同步完成状态。不会导入其他待办。',
 }
 (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
 # The installed default SDK is newer than this machine's Swift 6.3 compiler.

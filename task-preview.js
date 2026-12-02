@@ -106,11 +106,12 @@ function renderLrpPreviewDescription(panel,plugin,reference,task,onEditing,onDon
     catch(problem){feedback.textContent='保存失败，请重试';save.disabled=false;cancel.disabled=false;console.error(problem);}
   };
 }
-function openLrpTaskPreview(plugin,reference,anchorElement) {
+function openLrpTaskPreview(plugin,reference,anchorElement,boardColor) {
   plugin.lrpClosePreview?.();
   const doc=plugin.app.workspace.containerEl?.ownerDocument || document;
   const win=doc.defaultView || window;
   const panel=doc.body.createDiv('lrp-task-preview');
+  if (boardColor) panel.classList.add('lrp-board-task-preview');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','任务信息');
   const anchor=anchorElement?.getBoundingClientRect?.() || plugin.lrpPreviewAnchor || {left:win.innerWidth/2,right:win.innerWidth/2,top:80,bottom:80};
   let editingDescription=false,unsubscribe;
@@ -118,8 +119,7 @@ function openLrpTaskPreview(plugin,reference,anchorElement) {
   const outside=event=>{if(!editingDescription && !panel.contains(event.target))close();};
   const escape=event=>{if(event.key==='Escape' && !editingDescription)close();};
   const position=()=>{
-    // Measure after applying the final width: wrapping changes the popup's height.
-    const width=Math.min(380,Math.max(1,win.innerWidth-24));panel.style.width=`${width}px`;
+    const width = panel.getBoundingClientRect().width;
     const placement=getLrpPreviewPosition(anchor,width,panel.scrollHeight+2,win.innerWidth,win.innerHeight);
     Object.assign(panel.style,{left:`${placement.left}px`,top:`${placement.top}px`,maxHeight:`${placement.maxHeight}px`});
   };
@@ -129,7 +129,7 @@ function openLrpTaskPreview(plugin,reference,anchorElement) {
     panel.empty();
     if(!target){panel.createDiv({text:'任务已不存在'});return;}
     const {project,tasks,owner,task,embedded}=target;
-    panel.style.setProperty('--lrp-project-color',project.calendarColor || '#9874b5');
+    panel.style.setProperty('--lrp-project-color',boardColor || project.calendarColor || '#9874b5');
     const header=panel.createDiv('lrp-preview-header');
     header.createSpan({text:project.name,cls:'lrp-preview-project'});
     header.createEl('button',{text:'×',attr:{'aria-label':'关闭'}}).onclick=close;

@@ -11,6 +11,7 @@
   --planner-status-in-progress: #0a84ff;
   --planner-status-blocked: #d70022;
   --planner-status-completed: #2f9e44;
+  --lrp-task-complete-fill: #3b8957;
   --planner-accent-red: #e81123;
   --planner-accent-blue: #0078d4;
 }
@@ -1881,22 +1882,6 @@
   cursor: grabbing;
 }
 
-/* Unassigned bucket styling */
-.planner-board-column-unassigned {
-  background: var(--background-primary);
-  border: 2px dashed var(--background-modifier-border);
-}
-
-.planner-board-column-unassigned .planner-board-column-header {
-  background: var(--background-primary-alt);
-  border-bottom: 2px dashed var(--background-modifier-border);
-}
-
-.planner-board-column-unassigned .planner-board-column-title {
-  color: var(--text-muted);
-  font-style: italic;
-}
-
 /* Add Bucket Column */
 .planner-board-add-bucket {
   min-width: 280px;
@@ -2063,7 +2048,7 @@
 .planner-board-card-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-normal);
+  color: var(--lrp-board-card-text, var(--text-normal));
   line-height: 1.4;
   word-wrap: break-word;
   flex: 1;
@@ -2137,7 +2122,7 @@
 
 .planner-board-checklist-label {
   flex: 1;
-  color: var(--text-normal);
+  color: var(--lrp-board-card-text, var(--text-normal));
   line-height: 1.4;
   word-wrap: break-word;
 }
@@ -2154,7 +2139,7 @@
   background: var(--background-secondary);
   border-radius: 6px;
   font-size: 12px;
-  color: var(--text-normal);
+  color: var(--lrp-board-card-text, var(--text-normal));
   line-height: 1.4;
   max-height: 100px;
   overflow-y: auto;
@@ -2164,7 +2149,7 @@
 /* Markdown styles within card description */
 .planner-board-card-description p {
   margin: 0 0 6px 0;
-  color: var(--text-normal);
+  color: inherit;
 }
 
 .planner-board-card-description p:last-child {
@@ -2179,7 +2164,7 @@
 .planner-board-card-description h6 {
   margin: 6px 0 4px 0;
   font-weight: 600;
-  color: var(--text-normal);
+  color: inherit;
 }
 
 .planner-board-card-description h1 { font-size: 14px; }
@@ -5103,7 +5088,7 @@ td.planner-rolled-up::after {
 .planner-grid-wrapper input[type="checkbox"],
 .planner-board-wrapper input[type="checkbox"],
 .planner-detail-wrapper input[type="checkbox"],
-.planner-myday-wrapper input[type="checkbox"] {
+.planner-myday-wrapper input[type="checkbox"]:not(.lrp-task-check) {
   appearance: none !important;
   -webkit-appearance: none !important;
   position: relative;
@@ -5125,19 +5110,29 @@ td.planner-rolled-up::after {
 .planner-grid-wrapper input[type="checkbox"]::before,
 .planner-board-wrapper input[type="checkbox"]::before,
 .planner-detail-wrapper input[type="checkbox"]::before,
-.planner-myday-wrapper input[type="checkbox"]::before { content: none !important; }
+.planner-myday-wrapper input[type="checkbox"]:not(.lrp-task-check)::before { content: none !important; }
 .planner-grid-wrapper input[type="checkbox"]::after,
 .planner-board-wrapper input[type="checkbox"]::after,
 .planner-detail-wrapper input[type="checkbox"]::after,
-.planner-myday-wrapper input[type="checkbox"]::after { content: none !important; }
+.planner-myday-wrapper input[type="checkbox"]:not(.lrp-task-check)::after { content: none !important; }
 .planner-grid-wrapper input[type="checkbox"]:checked,
 .planner-board-wrapper input[type="checkbox"]:checked,
 .planner-detail-wrapper input[type="checkbox"]:checked,
-.planner-myday-wrapper input[type="checkbox"]:checked { background-color: var(--interactive-accent) !important; border-color: var(--interactive-accent); }
+.planner-myday-wrapper input[type="checkbox"]:not(.lrp-task-check):checked { background-color: var(--interactive-accent) !important; border-color: var(--interactive-accent); }
+/* Reserve green for task completion. Filters and settings retain their own accent. */
+:is(.planner-complete-cell, .planner-board-card, .planner-subtask-row, .myday-check-cell) input[type="checkbox"]:checked,
+.lrp-task-check[type="checkbox"]:checked {
+  border-color: var(--lrp-task-complete-fill) !important;
+  background-color: var(--lrp-task-complete-fill) !important;
+}
+.planner-gantt-row-left input[type="checkbox"]:checked,
+.dashboard-task-modal-checkbox:checked {
+  accent-color: var(--lrp-task-complete-fill);
+}
 .planner-grid-wrapper input[type="checkbox"]:checked::after,
 .planner-board-wrapper input[type="checkbox"]:checked::after,
 .planner-detail-wrapper input[type="checkbox"]:checked::after,
-.planner-myday-wrapper input[type="checkbox"]:checked::after {
+.planner-myday-wrapper input[type="checkbox"]:not(.lrp-task-check):checked::after {
   content: "" !important;
   display: block;
   position: absolute;
@@ -5155,10 +5150,6 @@ td.planner-rolled-up::after {
 .lrp-bucket-color-preview { padding: 18px; border-radius: 8px; margin: 14px 0; font-weight: 600; }
 .lrp-bucket-color-palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
 .lrp-bucket-color-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-
-.planner-board-wrapper .planner-board-column-title {
-  color: #000 !important;
-}
 
 .lrp-urgent-marker { position: static !important; display: inline-flex; align-items: center; align-self: center; line-height: 1; margin: 0 4px 0 0; flex-shrink: 0; }
 .lrp-subtask-progress { padding: 12px; border-radius: 8px; background: var(--background-secondary); display: flex; flex-direction: column; gap: 9px; }
@@ -5424,13 +5415,127 @@ td.planner-rolled-up::after {
 
 /* Align the inbox and week columns as one quiet board system. */
 .planner-board-wrapper .lrp-board-range { font-size: 16px; font-weight: 600; color: var(--text-normal); }
-.planner-board-wrapper .planner-board-column { border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); overflow: hidden; }
-.planner-board-wrapper .planner-board-column-header { min-height: 66px; box-sizing: border-box; padding: 16px 18px; background: color-mix(in srgb,var(--lrp-bucket-color,#ddd5e7) 35%,var(--background-primary)) !important; border-bottom: 1px solid var(--background-modifier-border) !important; border-radius: 11px 11px 0 0; }
-.planner-board-wrapper .planner-board-column-unassigned .planner-board-column-header { background: var(--background-secondary) !important; }
-.planner-board-wrapper .planner-board-column-title { font-size: 17px; font-style: normal !important; }
-.planner-board-wrapper .planner-board-column-count { background: color-mix(in srgb,var(--lrp-bucket-color,#ddd5e7) 28%,var(--background-primary)); }
+.planner-board-wrapper .planner-board-column {
+  --lrp-board-column-color: var(--lrp-bucket-color, var(--interactive-accent));
+  border: 1px solid var(--lrp-board-column-edge);
+  border-radius: 14px;
+  background: var(--background-primary);
+  overflow: hidden;
+}
+/* Keep the week hue in interactive ink while maintaining contrast on the card surface. */
+:is(.planner-board-wrapper .planner-board-column, .lrp-board-task-detail, .lrp-board-task-preview) {
+  --lrp-board-ink-base: #141414;
+  --lrp-board-column-ink: color-mix(in srgb, var(--lrp-board-column-color) 43%, var(--lrp-board-ink-base));
+  --lrp-board-column-ink-strong: color-mix(in srgb, var(--lrp-board-column-color) 33%, var(--lrp-board-ink-base));
+  --lrp-board-column-edge: color-mix(in srgb, var(--lrp-board-column-color) 28%, var(--background-primary));
+  --lrp-board-column-control: color-mix(in srgb, var(--lrp-board-column-color) 76%, var(--lrp-board-ink-base));
+  --lrp-board-column-wash: color-mix(in srgb, var(--lrp-board-column-color) 10%, var(--background-primary));
+  --lrp-board-column-hover: color-mix(in srgb, var(--lrp-board-column-color) 23%, var(--background-primary));
+}
+.theme-dark :is(.planner-board-wrapper .planner-board-column, .lrp-board-task-detail, .lrp-board-task-preview) {
+  --lrp-board-ink-base: #f0eff2;
+}
+.planner-board-wrapper .planner-board-column-unassigned {
+  --lrp-board-column-color: #73747d;
+  border-style: dashed;
+}
+.theme-dark .planner-board-wrapper .planner-board-column-unassigned { --lrp-board-column-color: #a5a6ae; }
+.planner-board-wrapper .planner-board-column-unassigned .planner-board-column-header {
+  background: var(--background-primary) !important;
+}
+.planner-board-wrapper .planner-board-column-unassigned .planner-board-column-count {
+  color: inherit;
+  background: var(--lrp-board-column-wash);
+}
+.planner-board-wrapper .planner-board-column-header {
+  min-height: 66px;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--lrp-board-column-edge) !important;
+  border-radius: 13px 13px 0 0;
+  color: var(--lrp-board-column-ink);
+}
+.planner-board-wrapper .planner-board-column-header,
+.lrp-bucket-color-preview {
+  background: color-mix(in srgb, var(--lrp-board-column-color) 13%, var(--background-primary)) !important;
+}
+.lrp-bucket-color-preview {
+  color: color-mix(in srgb, var(--lrp-board-column-color) 40%, var(--text-normal));
+  border: 1px solid color-mix(in srgb, var(--lrp-board-column-color) 28%, var(--background-primary));
+}
+.planner-board-wrapper .planner-board-column-title { color: inherit; font-size: 17px; font-style: normal !important; }
+.planner-board-wrapper .planner-board-column-count {
+  background: color-mix(in srgb, var(--lrp-board-column-color) 8%, var(--background-primary));
+}
 .planner-board-wrapper .planner-board-column-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px; }
-.planner-board-wrapper .planner-board-add-card { border-width: 1px; border-radius: 9px; padding: 10px; margin-bottom: 0; }
+.planner-board-wrapper .planner-board-add-card {
+  border: 1px dashed var(--lrp-board-column-edge);
+  border-radius: 10px;
+  background: var(--background-primary);
+  padding: 10px;
+  margin-bottom: 0;
+  color: var(--lrp-board-column-ink);
+}
+.planner-board-wrapper .planner-board-add-card:hover {
+  background: var(--lrp-board-column-wash);
+  border-color: var(--lrp-board-column-color);
+}
+.planner-board-wrapper :is(.planner-board-column-content,.planner-board-card,.planner-board-card-checklist) {
+  background: var(--background-primary);
+}
+.planner-board-wrapper .planner-board-card {
+  --lrp-board-card-text: #000;
+  border: 1px solid var(--lrp-board-column-edge);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--lrp-board-column-color) 8%, transparent);
+}
+.theme-dark .planner-board-wrapper .planner-board-card { --lrp-board-card-text: #f0eff2; }
+.planner-board-wrapper .planner-board-card:hover {
+  border-color: color-mix(in srgb, var(--lrp-board-column-color) 52%, var(--background-primary));
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--lrp-board-column-color) 16%, transparent);
+  transform: none;
+}
+.planner-board-wrapper .planner-board-card-footer {
+  border-top-color: var(--lrp-board-column-edge);
+  color: var(--lrp-board-column-ink);
+}
+.planner-board-wrapper .planner-board-card-footer :is(.planner-board-card-date:not(.planner-board-card-date-overdue), .planner-board-card-subtasks) {
+  border: 1px solid var(--lrp-board-column-edge);
+  background: var(--lrp-board-column-wash);
+  color: var(--lrp-board-column-ink);
+}
+.planner-board-wrapper :is(.planner-board-card-date-today, .planner-board-card-subtasks-complete) {
+  font-weight: 650;
+}
+.planner-board-card-footer svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.planner-board-wrapper .planner-board-card .lrp-subtask-card-date {
+  color: var(--lrp-board-column-ink);
+  font-weight: 550;
+}
+.planner-board-wrapper :is(.planner-board-card-menu, .planner-bucket-menu) {
+  border: 1px solid var(--lrp-board-column-edge) !important;
+  background: var(--lrp-board-column-wash) !important;
+  color: var(--lrp-board-column-ink);
+  box-shadow: none !important;
+}
+.planner-board-wrapper :is(.planner-board-card-menu, .planner-bucket-menu):is(:hover, :focus-visible, :active) {
+  border-color: var(--lrp-board-column-control) !important;
+  background: var(--lrp-board-column-hover) !important;
+  color: var(--lrp-board-column-ink-strong);
+  opacity: 1;
+}
+.planner-board-wrapper .planner-board-card:focus-within .planner-board-card-menu { opacity: 1; }
+.planner-board-wrapper .planner-board-card-drop-before::before,
+.planner-board-wrapper .planner-board-card-drop-after::after {
+  background: var(--lrp-board-column-control);
+  box-shadow: none;
+}
+.planner-board-wrapper .planner-board-completed-tasks .planner-board-card:not(:hover) { box-shadow: none; }
+.planner-board-wrapper .planner-board-column-dragover { outline-color: var(--lrp-board-column-color); }
 
 /* Resist theme button fills: the bar's entire surface belongs to its node color. */
 .lrp-time-bar { background-color: color-mix(in srgb,var(--lrp-node-color) 20%,var(--background-primary)) !important; background-image: none !important; border-color: color-mix(in srgb,var(--lrp-node-color) 65%,var(--background-modifier-border)) !important; border-left: 6px solid var(--lrp-node-color) !important; box-shadow: none !important; color: var(--text-normal) !important; }
@@ -5491,8 +5596,6 @@ td.planner-rolled-up::after {
 .lrp-time-label.lrp-time-selected { background: color-mix(in srgb,var(--interactive-accent) 18%,var(--background-primary)) !important; box-shadow: inset 0 1px 0 var(--interactive-accent),inset 0 -1px 0 var(--interactive-accent); }
 .lrp-time-lane.lrp-time-selected { background-color: color-mix(in srgb,var(--interactive-accent) 10%,var(--background-primary)); box-shadow: inset 0 1px 0 var(--interactive-accent),inset 0 -1px 0 var(--interactive-accent); }
 .lrp-time-label.lrp-time-selected .lrp-time-name { font-weight: 700; }
-
-.planner-board-wrapper .planner-board-column-unassigned { border-style: dashed; }
 
 .planner-board-wrapper .planner-board-checklist-label { font-size: 15px; line-height: 1.6; }
 .planner-detail-wrapper .planner-subtask-title { font-size: 16px; line-height: 1.55; }
@@ -5633,7 +5736,7 @@ td.planner-rolled-up::after {
 .planner-board-wrapper .planner-board-checklist-item { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center; }
 .planner-board-wrapper .planner-board-checklist-checkbox { grid-column: 1; grid-row: 1; align-self: center; margin: 0 !important; }
 .planner-board-wrapper .planner-board-checklist-label { grid-column: 2; grid-row: 1; align-self: center; min-width: 0; }
-.planner-board-wrapper .lrp-subtask-card-date { grid-column: 2; margin-left: 0; font-size: 12px; line-height: 1.5; }
+.planner-board-wrapper .lrp-subtask-card-date { grid-column: 2; margin-left: 0; font-size: 13px; line-height: 1.5; }
 .planner-board-wrapper .planner-board-card-footer { gap: 10px 14px; margin-top: 14px; padding-top: 12px; font-size: 15px; }
 .planner-board-wrapper .planner-board-card-footer :is(.planner-board-card-date,.planner-board-card-subtasks) { font-size: 15px; line-height: 1.5; }
 .planner-board-wrapper .planner-board-card-footer .planner-board-card-icon { font-size: 16px; }
@@ -5824,7 +5927,7 @@ td.planner-rolled-up::after {
 
 .planner-board-wrapper .lrp-unassigned-fixed { display: flex; flex-direction: column; gap: 18px; max-height: 820px; }
 .planner-board-wrapper .lrp-unassigned-fixed > .planner-board-column { flex: 1 1 auto; min-height: 160px; height: auto; max-height: 700px; }
-.planner-board-wrapper .lrp-assessment-column { --lrp-bucket-color: #d7989e; }
+.planner-board-wrapper .lrp-assessment-column { --lrp-bucket-color: #c95c6b; }
 .lrp-assessment-column .lrp-new-project-error:empty { display: none; }
 .planner-board-wrapper .planner-board-completed-header { padding: 6px 8px; margin-top: 0; }
 .lrp-score-lists { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 14px 28px; }
@@ -5872,11 +5975,26 @@ button.lrp-score-metric:hover { filter: brightness(.97); }
 
 .lrp-detail-card:has(.planner-cost-section) > .lrp-detail-card-title { display: none; }
 
-/* Score categories keep their semantic colors even under theme button fills. */
-.planner-dashboard-wrapper button.lrp-score-metric.is-regular { background: #e5f3e9 !important; color: #287348 !important; }
-.planner-dashboard-wrapper button.lrp-score-metric.is-exam { background: #fbe9eb !important; color: #b23f48 !important; }
-.planner-dashboard-wrapper button.lrp-score-metric.is-regular :is(span,strong) { color: #287348 !important; }
-.planner-dashboard-wrapper button.lrp-score-metric.is-exam :is(span,strong) { color: #b23f48 !important; }
+/* Keep score categories legible through typography and quiet, related tints. */
+.planner-dashboard-wrapper button.lrp-score-metric {
+  --score-tint: 6%;
+  background: color-mix(in srgb, var(--score-color) var(--score-tint), var(--background-primary)) !important;
+  border-color: color-mix(in srgb, var(--score-color) 14%, var(--background-primary)) !important;
+  color: var(--text-muted) !important;
+}
+.planner-dashboard-wrapper button.lrp-score-metric.is-total {
+  --score-color: var(--lrp-project-color, var(--interactive-accent));
+  --score-tint: 14%;
+}
+.planner-dashboard-wrapper button.lrp-score-metric.is-total :is(span,strong) { color: var(--text-normal); }
+.planner-dashboard-wrapper button.lrp-score-metric.is-regular strong {
+  color: color-mix(in srgb, var(--score-color) 62%, var(--text-normal));
+  font-weight: 650;
+}
+.planner-dashboard-wrapper button.lrp-score-metric.is-exam :is(span,strong) {
+  color: color-mix(in srgb, var(--score-color) 70%, var(--text-normal));
+  font-weight: 750;
+}
 .planner-board-wrapper > .lrp-project-overview { margin-bottom: 12px; overflow: visible; }
 .planner-board-wrapper .planner-board-toolbar { margin-top: 0; padding-top: 8px; padding-bottom: 8px; top: 0; }
 .planner-board-wrapper .lrp-pinned-collapsed .planner-board-column-title { line-height: 1.4; padding: 0; margin: 0; }
@@ -5897,8 +6015,6 @@ button.lrp-score-metric:hover { filter: brightness(.97); }
 
 .planner-board-wrapper { padding-top: 12px; scroll-padding-top: 0; isolation: isolate; }
 
-.planner-dashboard-wrapper button.lrp-score-metric.is-total { background: var(--lrp-project-color) !important; border-color: var(--lrp-project-color) !important; }
-.planner-dashboard-wrapper button.lrp-score-metric.is-total :is(span,strong) { color: white !important; }
 .planner-board-wrapper > .lrp-project-overview { margin-top: 0; }
 .planner-board-wrapper .lrp-board-layout { padding-top: 20px; }
 .lrp-project-review-section { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--background-modifier-border); }
@@ -6088,7 +6204,14 @@ button.lrp-score-metric:hover { filter: brightness(.97); }
 .lrp-preview-context-row { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; font-size: 14px; line-height: 1.5; }
 .lrp-preview-context-row.is-current { background: color-mix(in srgb,#9874b5 23%,var(--background-primary)); }
 .lrp-preview-context-state { flex: 0 0 18px; text-align: center; font-size: 18px; line-height: 21px; color: var(--text-muted); }
-.lrp-preview-context-state.is-complete { color: #287348; font-weight: 700; }
+.lrp-preview-context-state.is-complete {
+  height: 18px;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--lrp-task-complete-fill);
+  font-size: 13px;
+  font-weight: 700;
+}
 .lrp-preview-context-title { min-width: 0; overflow-wrap: anywhere; }
 .lrp-preview-parent-progress { margin: 12px 0 16px; }
 
@@ -6105,8 +6228,24 @@ button.lrp-score-metric:hover { filter: brightness(.97); }
 .lrp-preview-description-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 .planner-board-checklist-label[role="button"] { cursor: pointer; border-radius: 4px; }
-.planner-board-checklist-label[role="button"]:hover { color: var(--interactive-accent); }
-.planner-board-checklist-label[role="button"]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.planner-board-wrapper .planner-board-checklist-label[role="button"]:is(:hover, :focus-visible, :active) {
+  background: var(--lrp-board-column-wash);
+}
+.planner-board-wrapper .planner-board-card :is(button, input[type="checkbox"]):focus-visible,
+.planner-board-wrapper .planner-board-checklist-label[role="button"]:focus-visible {
+  outline: 2px solid var(--lrp-board-column-control);
+  outline-offset: 2px;
+}
+.planner-board-wrapper .planner-board-column .planner-board-card input[type="checkbox"]:not(:checked),
+.planner-detail-wrapper.lrp-board-task-detail input[type="checkbox"]:not(:checked) {
+  border-color: var(--lrp-board-column-control);
+}
+.planner-detail-wrapper.lrp-board-task-detail {
+  --interactive-accent: color-mix(in srgb, var(--lrp-board-column-color) 50%, #202124);
+  --interactive-accent-hover: var(--lrp-board-column-ink-strong);
+  --text-accent: var(--lrp-board-column-ink);
+  --text-accent-hover: var(--lrp-board-column-ink-strong);
+}
 
 /* Keep navigation in one row; project text yields space before the icons. */
 .lrp-header-host { container-name: lrp-planner-header; container-type: inline-size; }
@@ -6219,3 +6358,3704 @@ button.lrp-project-edit-btn:focus-visible {
  flex: 0 0 auto;
  float: none;
 }
+
+/* The toolbar labels the viewed week; the top header continues to label today's week. */
+.myday-toolbar .lrp-calendar-viewing-week {
+ flex-shrink: 0;
+ white-space: nowrap;
+ font-size: 14px;
+ font-weight: 600;
+ line-height: 1.5;
+ font-variant-numeric: tabular-nums;
+ color: var(--text-muted);
+}
+
+/* Project subviews, dispatch surfaces and calendar layers */
+.lrp-overview-tabs {
+  display: flex;
+  gap: 4px;
+  flex: none;
+  align-self: flex-start;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+.lrp-overview-tabs button {
+  padding: 5px 14px;
+  height: auto;
+  border-radius: 7px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+.lrp-overview-tabs .is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-primary));
+  color: var(--text-normal);
+  font-weight: 600;
+}
+.lrp-dispatch-view .planner-header { flex: none; }
+.lrp-dispatch-main {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 3px 12px;
+}
+.lrp-dispatch-tools, .lrp-dispatch-day-head, .lrp-flow-month-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.lrp-dispatch-tools { margin: 0 0 12px; }
+.lrp-dispatch-tools button, .lrp-flow-month button, button.lrp-dispatch-add {
+  min-height: 28px;
+  box-shadow: none;
+}
+.lrp-dispatch-hide { display: inline-flex; align-items: center; gap: 4px; }
+.lrp-dispatch-scroll { overflow-x: auto; padding: 2px 2px 8px; }
+.lrp-dispatch-week, .lrp-dispatch-pools { display: grid; gap: 8px; align-items: start; }
+.lrp-dispatch-week { grid-template-columns: repeat(7, minmax(116px, 1fr)); }
+.lrp-dispatch-pools { grid-template-columns: repeat(3, minmax(180px, 1fr)); margin-top: 8px; }
+.lrp-dispatch-day, .lrp-dispatch-pool {
+  min-width: 0;
+  min-height: 112px;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-primary);
+}
+.lrp-dispatch-day.is-today, .lrp-dispatch-day.is-selected, .is-dispatch-drop {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
+}
+.lrp-dispatch-pool h3 { margin: 2px 2px 8px; font-size: var(--font-ui-medium); }
+.lrp-dispatch-day-head { margin-bottom: 3px; justify-content: space-between; }
+.lrp-dispatch-day-head form { flex-basis: 100%; }
+.lrp-dispatch-input input { width: 100%; height: 29px; min-width: 0; }
+.lrp-dispatch-input { margin: 2px 0 5px; }
+.lrp-dispatch-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 26px;
+  gap: 5px;
+  padding: 1px 4px;
+  border-radius: 10px;
+  font-size: var(--font-ui-small);
+}
+.lrp-dispatch-item:hover, .lrp-dispatch-item:focus-within { background: var(--background-modifier-hover); }
+.lrp-dispatch-item.is-done { color: var(--text-muted); opacity: .76; }
+.lrp-dispatch-item.is-review {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+  color: var(--text-normal);
+}
+.lrp-dispatch-item.is-review .lrp-dispatch-state { color: var(--text-accent); }
+.lrp-dispatch-item[draggable] { cursor: grab; }
+.lrp-dispatch-item button.lrp-dispatch-title {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 1px 2px;
+  box-shadow: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.lrp-dispatch-item time, .lrp-ai-date-hint { color: var(--text-muted); font-size: 11px; }
+.lrp-assignee {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.lrp-dispatch-state { flex: none; width: 1em; text-align: center; }
+input.lrp-quick-check[type="checkbox"] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: 100%;
+}
+input.lrp-quick-check[type="checkbox"]:checked:after { border-radius: 100%; }
+button.lrp-dispatch-add {
+  height: 24px;
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0 5px;
+  background: transparent;
+  color: var(--text-muted);
+}
+button.lrp-ai-date-hint {
+  height: auto;
+  min-height: 22px;
+  padding: 1px 5px;
+  max-width: 100%;
+  white-space: normal;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary));
+  border-radius: 6px;
+}
+.lrp-dispatch-detail { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.lrp-dispatch-detail label { display: grid; gap: 4px; min-width: 0; }
+.lrp-dispatch-detail :is(input,select,textarea) { width: 100%; min-width: 0; }
+.lrp-dispatch-detail textarea { min-height: 72px; resize: vertical; }
+.lrp-dispatch-error { color: var(--text-error); overflow-wrap: anywhere; }
+.lrp-calendar-dispatch {
+  display: grid;
+  gap: 3px;
+  flex: none;
+  min-width: 0;
+  padding: 0 1px 5px;
+}
+.lrp-calendar-dispatch:has(~ :is(.myday-week-card,.myday-month-task,.lrp-flow-project-items:not(:empty))) {
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 3px;
+}
+.lrp-calendar-dispatch > button { justify-self: start; }
+.planner-myday-wrapper :is(.myday-week-card,.myday-month-task) {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--lrp-project-color, var(--interactive-accent));
+  border-radius: 8px;
+  box-shadow: none;
+}
+.planner-myday-wrapper :is(.myday-week-card,.myday-month-task):hover {
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 5%, var(--background-primary));
+}
+.planner-myday-wrapper :is(.myday-week-card-top,.myday-month-task) {
+  gap: 5px;
+  align-items: start;
+}
+.planner-myday-wrapper :is(.myday-week-card-title,.myday-month-task-title) {
+  flex: 1;
+  min-width: 0;
+  font-weight: 570;
+  color: var(--text-normal);
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.planner-myday-wrapper .myday-week-card-title { transition: none; }
+.planner-myday-wrapper .myday-month-task-title { display: block; }
+.planner-myday-wrapper :is(.myday-week-card-top,.myday-month-task) .lrp-urgent-marker { margin: 0 0 0 auto; }
+.lrp-calendar-code {
+  display: inline-flex;
+  flex: none;
+  align-self: start;
+  margin-top: .11lh;
+  padding: 0 5px;
+  line-height: 1.6;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 80%, #25202c);
+  color: #fff;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 700;
+}
+.lrp-calendar-code.is-review {
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 15%, var(--background-primary));
+  border-color: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 52%, var(--background-modifier-border));
+}
+.lrp-calendar-code.is-exam { background: #fbe9eb; color: #a72f3b; border-color: #ecc4c8; }
+.lrp-calendar-flow {
+  display: grid;
+  grid-template-columns: minmax(155px, 235px) minmax(0,1fr);
+  gap: 18px;
+  min-height: 0;
+  flex: 1;
+  container-type: inline-size;
+}
+.lrp-flow-month { align-self: start; padding: 8px; border: 1px solid var(--background-modifier-border); border-radius: 10px; }
+.lrp-flow-month-nav { justify-content: space-between; margin-bottom: 6px; }
+.lrp-flow-month-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+.lrp-flow-month-grid > span { text-align: center; font-size: 11px; color: var(--text-muted); }
+.lrp-flow-month-grid button {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 11px;
+}
+.lrp-flow-month-grid button.is-outside { color: var(--text-faint); }
+.lrp-flow-month-grid button.is-today { color: var(--text-error); font-weight: 700; }
+.lrp-flow-month-grid button.is-selected { background: var(--background-modifier-hover); }
+.lrp-flow-month-grid button.has-tasks::after {
+  position: absolute;
+  bottom: 2px;
+  inset-inline-start: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 100%;
+  background: var(--text-accent);
+  content: "";
+}
+.lrp-calendar-flow .lrp-flow-list { min-height: 0; overflow: auto; padding: 0 6px 14px 2px; display: block; }
+.lrp-flow-day { padding: 4px 4px 10px; border-bottom: 1px solid var(--background-modifier-border); }
+.lrp-flow-day h3 { margin: 4px 0 6px; font-size: var(--font-ui-medium); }
+.lrp-flow-project-items { display: grid; gap: 4px; }
+.lrp-flow-project-items .myday-week-card { margin: 0; }
+.lrp-day-calendar-content { height: auto; padding: 0; }
+.lrp-day-calendar-content .lrp-day-task-list { display: grid; gap: 4px; }
+.planner-myday-wrapper { container-type: inline-size; }
+@container (max-width: 520px) {
+  .lrp-calendar-flow { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 8px; }
+  .lrp-flow-month { width: min(100%,245px); }
+}
+@container (max-height: 370px) {
+  .lrp-flow-month { padding: 4px; }
+}
+.lrp-dispatch-view .planner-project-switcher[hidden] { display: none; }
+.planner-myday-wrapper .myday-week-card-title[role="button"] { cursor: pointer; }
+.planner-myday-wrapper .myday-week-card-title[role="button"]:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.planner-myday-wrapper .myday-month-task .lrp-task-first-line-check input[type="checkbox"] {
+  margin: 0;
+  border-radius: 4px;
+}
+.planner-myday-wrapper .myday-week-card {
+  padding-inline: 5px;
+}
+.planner-myday-wrapper .myday-week-col .myday-week-card-top {
+  column-gap: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code {
+  padding-inline: 4px;
+}
+.planner-myday-wrapper .myday-week-col .lrp-urgent-marker {
+  font-size: 10px;
+  align-self: start;
+  padding-top: 3px;
+}
+@container lrp-planner-header (max-width: 500px) {
+  .planner-header { grid-template-columns: minmax(0,1fr) auto; row-gap: 5px; }
+  .planner-header > .planner-view-switcher { grid-column: 1 / -1; grid-row: 2; width: max-content; }
+  .planner-header > .planner-header-actions { grid-column: 2; }
+}
+
+/* Dispatch uses the same outer container as the other planner views. */
+.lrp-dispatch-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 18px;
+  overflow: hidden;
+}
+.lrp-dispatch-week { grid-template-columns: repeat(7,minmax(156px,1fr)); align-items: stretch; }
+.lrp-dispatch-day { display: flex; flex-direction: column; min-height: 0; }
+.lrp-dispatch-day-list {
+  height: calc(5 * 30px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  flex: none;
+}
+.lrp-dispatch-day-list > .lrp-dispatch-item { height: 30px; }
+.lrp-dispatch-pools { align-items: stretch; }
+.lrp-dispatch-pool { min-height: 154px; }
+.lrp-dispatch-item.is-ai { background: color-mix(in srgb,var(--interactive-accent) 7%,var(--background-primary)); }
+.lrp-dispatch-item.is-ai:hover, .lrp-dispatch-item.is-ai.is-review {
+  background: color-mix(in srgb,var(--interactive-accent) 15%,var(--background-primary));
+}
+.lrp-dispatch-item .lrp-dispatch-title { cursor: inherit; }
+.lrp-dispatch-item[draggable]:active, .lrp-dispatch-item[draggable]:active .lrp-dispatch-title { cursor: grabbing; }
+.lrp-dispatch-item.is-drag-source { opacity: .45; }
+.lrp-dispatch-view :is(.lrp-dispatch-day,.lrp-dispatch-pool).is-dispatch-drop {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb,var(--interactive-accent) 14%,var(--background-primary));
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+.lrp-dispatch-view .is-dispatch-saving { box-shadow: inset 0 0 0 1px var(--interactive-accent); }
+.lrp-dispatch-subtasks { grid-column: 1 / -1; display: grid; gap: 6px; }
+.lrp-dispatch-subtask-list { display: grid; gap: 3px; }
+.lrp-dispatch-subtask { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 6px; }
+.lrp-dispatch-subtask input[type=checkbox] { width: var(--checkbox-size); }
+.lrp-dispatch-subtasks > button { justify-self: start; }
+.lrp-flow-sidebar { display: grid; gap: 8px; align-self: start; min-width: 0; }
+.lrp-flow-pending { border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 6px 8px; }
+/* Calendar layers and shared task badges */
+.planner-header .lrp-overview-tabs {
+  align-self: center;
+  margin: 0;
+  padding: 3px;
+  white-space: nowrap;
+}
+.planner-header .lrp-overview-tabs button { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+.planner-myday-wrapper :is(.myday-week-card,.myday-month-task) {
+  --lrp-calendar-tint: color-mix(in srgb,var(--lrp-project-color, var(--interactive-accent)) 12%,var(--background-primary));
+  background: var(--lrp-calendar-tint);
+  border: 1px solid color-mix(in srgb,var(--lrp-project-color, var(--interactive-accent)) 19%,var(--background-primary));
+  border-inline-start: 4px solid var(--lrp-project-color, var(--interactive-accent));
+  padding: 5px 7px;
+  min-width: 0;
+}
+.planner-myday-wrapper :is(.myday-week-card,.myday-month-task):hover {
+  background: color-mix(in srgb,var(--lrp-project-color, var(--interactive-accent)) 17%,var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-col .myday-week-card-top,
+.planner-myday-wrapper .myday-week-card-top,
+.planner-myday-wrapper .myday-month-task,
+.planner-myday-wrapper .lrp-calendar-subtask.myday-month-task,
+.lrp-dispatch-item { font-size: 13.5px; line-height: 1.45; }
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code,
+.lrp-calendar-code {
+  font-size: 11.5px;
+  line-height: 1.55;
+  padding-inline: 5px;
+  font-weight: 700;
+}
+.planner-myday-wrapper .myday-week-col-body { gap: 5px; }
+.planner-myday-wrapper .myday-week-col-header { position: relative; }
+.planner-myday-wrapper .myday-week-col-header .lrp-calendar-add {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+.lrp-calendar-add { opacity: .5; flex: none; }
+:is(.myday-week-col,.myday-month-cell,.lrp-flow-day,.lrp-flow-day-head):hover .lrp-calendar-add,
+.lrp-calendar-add:focus-visible { opacity: 1; }
+.lrp-month-day-header .lrp-calendar-add { margin-inline-start: auto; }
+.lrp-flow-day-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.planner-myday-wrapper .lrp-calendar-dispatch { padding: 0; }
+.planner-myday-wrapper .lrp-calendar-dispatch:has(~ :is(.myday-week-card,.myday-month-task,.lrp-flow-project-items:not(:empty))) {
+  border-bottom: 0;
+  margin-bottom: 5px;
+}
+.planner-myday-wrapper .lrp-calendar-dispatch > .lrp-dispatch-item:not(.is-ai):not(:hover):not(:focus-within) {
+  background: transparent;
+}
+.lrp-dispatch-item .lrp-dispatch-title { line-height: 1.4; }
+.lrp-assignee {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: #eeeaf6;
+  color: #463466;
+}
+.lrp-assignee.is-codex { color: #f3f7ff; background: #334a83; }
+.lrp-assignee.is-antigravity { color: #4b287c; background: #eadcf8; }
+.lrp-dispatch-item.is-ai { background: color-mix(in srgb,var(--interactive-accent) 5%,var(--background-primary)); }
+
+/* List flow: calendar and backlog, reading column, inline detail */
+.lrp-calendar-flow {
+  grid-template-columns: 250px minmax(0,540px) minmax(245px,1fr);
+  gap: 16px;
+  container-type: normal;
+}
+.lrp-flow-sidebar { align-self: stretch; min-height: 0; overflow: auto; align-content: start; }
+.lrp-flow-pending { padding: 8px; min-width: 0; }
+.lrp-flow-pending h3 { margin: 0 0 6px; font-size: 14px; }
+.lrp-flow-pending-entry { display: flex; align-items: center; gap: 4px; }
+.lrp-flow-pending-entry select { max-width: 102px; flex: none; }
+.lrp-flow-pending-entry form { flex: 1; min-width: 0; }
+.lrp-flow-pending-list { max-height: min(34vh,320px); overflow: auto; }
+.lrp-flow-day { padding: 7px 2px 10px; }
+.lrp-flow-project-items .myday-week-card { padding: 6px 8px; }
+.lrp-flow-detail {
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-inline-start: 1px solid var(--background-modifier-border);
+  padding: 3px 4px 10px 13px;
+}
+.lrp-flow-detail h3 { margin: 4px 0 9px; font-size: 15px; overflow-wrap: anywhere; }
+.lrp-flow-overview { font-size: 13px; color: var(--text-normal); }
+.lrp-flow-detail-hint { margin-top: 7px; color: var(--text-muted); font-size: 13px; }
+.lrp-flow-detail-head { display: flex; justify-content: space-between; align-items: start; gap: 6px; }
+.lrp-flow-detail-head button { padding-inline: 7px; box-shadow: none; }
+@container lrp-planner-header (max-width: 950px) {
+  .lrp-calendar-flow { grid-template-columns: minmax(180px,250px) minmax(0,560px); }
+  .lrp-flow-detail { display: none; }
+}
+@container lrp-planner-header (max-width: 590px) {
+  .lrp-calendar-flow { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 8px; }
+  .lrp-flow-sidebar { grid-template-columns: minmax(0,1fr) minmax(0,1fr); max-height: min(34vh,238px); }
+  .lrp-flow-month { width: auto; }
+  .lrp-flow-pending-entry { display: block; }
+  .lrp-flow-pending-entry select { max-width: 100%; }
+  .lrp-flow-pending-list { max-height: 114px; }
+}
+
+/* Five-day scheduling window and compact editor */
+.lrp-dispatch-main { display: flex; flex-direction: column; flex: 1; }
+.lrp-dispatch-main > .lrp-dispatch-tools, .lrp-dispatch-days-scroll { flex: none; }
+.lrp-dispatch-week { grid-template-columns: repeat(5,minmax(188px,1fr)); gap: 10px; }
+.lrp-dispatch-day.is-other-week { background: color-mix(in srgb,var(--background-secondary) 65%,var(--background-primary)); }
+.lrp-dispatch-day.is-week-boundary { margin-inline-start: 5px; }
+.lrp-dispatch-day.is-today, .lrp-dispatch-day.is-selected {
+  background: var(--background-primary);
+  border-color: var(--interactive-accent);
+}
+.lrp-dispatch-day-head { flex-wrap: nowrap; gap: 4px; justify-content: flex-end; min-height: 27px; }
+.lrp-dispatch-date-label { margin-inline-end: auto; display: flex; flex-wrap: wrap; gap: 2px 5px; align-items: center; }
+.lrp-dispatch-week-badge { font-size: 10px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.lrp-dispatch-ai-count { min-height: 16px; font-size: 10px; padding-inline: 4px; }
+.lrp-dispatch-day-list { height: calc(7 * 32px); }
+.lrp-dispatch-day-list > .lrp-dispatch-item { height: 32px; }
+.lrp-dispatch-pools-scroll { display: flex; align-items: stretch; flex: 1 0 170px; }
+.lrp-dispatch-pools { width: 100%; grid-template-rows: minmax(154px,1fr); }
+
+.lrp-dispatch-detail { display: flex; flex-direction: column; gap: 8px; }
+.lrp-dispatch-detail label { display: grid; gap: 3px; font-size: 12px; }
+.lrp-dispatch-detail :is(input:not([type=checkbox]),select) { height: 30px; font-size: 13px; }
+.lrp-dispatch-detail textarea { min-height: 56px; padding: 5px 7px; font-size: 13px; line-height: 1.45; }
+.lrp-dispatch-detail textarea[rows="2"] { min-height: 45px; }
+.lrp-detail-heading-row, .lrp-detail-meta-row { display: grid; gap: 7px; }
+.lrp-detail-heading-row { grid-template-columns: minmax(0,2.1fr) minmax(0,1fr); }
+.lrp-detail-meta-row { grid-template-columns: minmax(0,1.2fr) minmax(0,.7fr) minmax(0,1fr); }
+.lrp-dispatch-detail .lrp-dispatch-subtask-list { max-height: 126px; overflow: auto; }
+.lrp-dispatch-detail .lrp-dispatch-subtasks button,
+.lrp-dispatch-detail .lrp-dispatch-tools button { height: 28px; min-height: 28px; }
+.lrp-dispatch-detail .lrp-dispatch-tools { margin: 0; }
+@container lrp-planner-header (max-width: 520px) {
+  .planner-header .lrp-overview-tabs button { padding-inline: 5px; font-size: 11px; }
+}
+
+/* Quiet task surfaces and native, scalable completion marks. */
+:is(.planner-myday-wrapper,.lrp-dispatch-view,.lrp-task-editor,.lrp-day-calendar-content) {
+  --lrp-row-tint: color-mix(in srgb, var(--background-secondary) 48%, var(--background-primary));
+  --lrp-row-edge: color-mix(in srgb, var(--background-modifier-border) 66%, var(--background-primary));
+  --lrp-check-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.2l3 3 6-6.3' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.lrp-task-check[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--checkbox-border-color, var(--text-faint));
+  border-radius: 5px;
+  background: transparent;
+  vertical-align: middle;
+  box-shadow: none;
+  background-image: none;
+}
+.lrp-task-check[type="checkbox"]:not(:checked)::after { content: none; }
+.lrp-task-check.lrp-quick-check[type="checkbox"] { border-radius: 50%; }
+.lrp-task-check[type="checkbox"]:checked::after, .lrp-check-mark::after {
+  content: "";
+  width: 100%; height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  transform: none;
+  border: 0;
+  background: var(--text-accent);
+  mask: var(--lrp-check-shape) center / 14px 14px no-repeat;
+}
+.lrp-check-mark {
+  position: relative;
+  height: 16px;
+  flex-basis: 16px;
+  border-radius: 50%;
+  background: var(--lrp-task-complete-fill);
+}
+.lrp-check-mark::after { background: #fff; }
+.lrp-dispatch-item.is-done { opacity: 1; color: var(--text-muted); }
+
+.lrp-dispatch-view .planner-header { margin-bottom: 10px; }
+.lrp-dispatch-top-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lrp-dispatch-top-tools button, .lrp-dispatch-view .planner-header-actions > button:not(.planner-settings-btn) {
+  padding: 3px 7px;
+  min-height: 29px;
+  height: auto;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.lrp-dispatch-top-tools button:hover, .lrp-dispatch-view .planner-header-actions > button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.lrp-dispatch-top-tools .lrp-dispatch-arrow { min-width: 22px; font-size: 16px; padding-inline: 3px; }
+.lrp-dispatch-view .lrp-header-context .lrp-current-week { flex-shrink: 0; }
+.lrp-dispatch-hide { white-space: nowrap; font-size: 12px; }
+.lrp-dispatch-days-scroll {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  padding-inline: 0;
+}
+.lrp-dispatch-days-scroll.is-wheel-scrolling { scroll-snap-type: none; }
+.lrp-dispatch-week {
+  position: relative;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: max(180px, calc((100% - 40px) / 5));
+}
+.lrp-dispatch-day { scroll-snap-align: start; padding: 9px 8px; }
+.lrp-dispatch-day.is-week-boundary { margin-inline-start: 0; border-inline-start: 2px solid var(--background-modifier-border); }
+.lrp-dispatch-day-list { height: calc(6 * 38px); }
+.lrp-dispatch-day-list > .lrp-dispatch-item { height: 34px; margin-bottom: 4px; }
+.lrp-dispatch-view .lrp-dispatch-item {
+  border: 1px solid var(--lrp-row-edge);
+  border-radius: 8px;
+  background: var(--lrp-row-tint);
+  padding: 3px 7px;
+  font-size: 14.5px;
+}
+.lrp-dispatch-view .lrp-dispatch-item.is-ai {
+  background: color-mix(in srgb,var(--interactive-accent) 6%,var(--background-primary));
+}
+.lrp-dispatch-view .lrp-dispatch-item:is(:hover,:focus-within) { background: var(--background-modifier-hover); }
+.lrp-dispatch-view .lrp-dispatch-item.is-review {
+  border-color: color-mix(in srgb,var(--interactive-accent) 25%,var(--background-primary));
+}
+.lrp-dispatch-pool { padding: 12px; }
+.lrp-dispatch-pool h3 { margin: 1px 0 9px; font-size: 17px; }
+.lrp-dispatch-pool .lrp-dispatch-input input { height: 36px; font-size: 14.5px; border-radius: 7px; }
+.lrp-dispatch-pool .lrp-dispatch-input { margin-bottom: 8px; }
+.lrp-dispatch-pool .lrp-dispatch-item { margin-bottom: 5px; min-height: 35px; }
+@container lrp-planner-header (max-width: 780px) {
+  .lrp-dispatch-view .planner-header { grid-template-columns: minmax(0,1fr) auto; row-gap: 6px; }
+  .lrp-dispatch-view .planner-header > .planner-view-switcher { grid-column: 1/-1; grid-row: 2; width: max-content; }
+  .lrp-dispatch-view .planner-header > .planner-header-actions { grid-column: 2; }
+}
+@container lrp-planner-header (max-width: 490px) {
+  .lrp-dispatch-view .lrp-header-context .lrp-current-week { flex-shrink: 1; }
+  .lrp-dispatch-view .planner-header-actions { gap: 2px; }
+  .lrp-dispatch-hide { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lrp-dispatch-days-scroll { scroll-behavior: auto; }
+}
+
+.planner-myday-wrapper .myday-week-col-header { padding-block: 7px; }
+.planner-myday-wrapper .myday-week-col-num { white-space: nowrap; font-size: 16px; }
+.planner-myday-wrapper .myday-week-col-body { padding: 7px; }
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item,
+.planner-myday-wrapper .myday-week-card {
+  padding: 5px 7px;
+  margin: 0;
+  border: 1px solid var(--lrp-row-edge);
+  border-inline-start: 3px solid transparent;
+  border-radius: 7px;
+  min-height: 31px;
+  background: var(--lrp-row-tint);
+}
+.planner-myday-wrapper .lrp-calendar-dispatch > .lrp-dispatch-item:not(.is-ai):not(:hover):not(:focus-within) { background: var(--lrp-row-tint); }
+.planner-myday-wrapper .myday-week-card {
+  border-inline-start-color: var(--lrp-project-color,var(--interactive-accent));
+  background: color-mix(in srgb,var(--lrp-project-color,var(--interactive-accent)) 7%,var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-card:hover,
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item:hover {
+  background: color-mix(in srgb,var(--lrp-project-color,var(--interactive-accent)) 12%,var(--background-primary));
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item.is-ai {
+  background: color-mix(in srgb,var(--interactive-accent) 5%,var(--background-primary));
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item { gap: 5px; align-items: start; }
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-quick-check { margin-top: 2px; }
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow: visible;
+  padding: 0;
+}
+.planner-myday-wrapper .myday-week-card-top { gap: 5px; }
+.planner-myday-wrapper .myday-week-card-top .lrp-task-first-line-check { width: 16px; }
+.planner-myday-wrapper .myday-week-card-title { display: block; font-size: 14px; line-height: 1.45; }
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code,
+.planner-myday-wrapper .lrp-calendar-code {
+  display: inline;
+  font-size: .83em;
+  margin: 0;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  vertical-align: .05em;
+  color: var(--text-normal);
+  background: color-mix(in srgb,var(--lrp-project-color,var(--interactive-accent)) 18%,var(--background-primary));
+}
+.planner-myday-wrapper .lrp-calendar-code.is-review { background: color-mix(in srgb,var(--lrp-project-color,var(--interactive-accent)) 10%,var(--background-primary)); }
+.planner-myday-wrapper .lrp-calendar-code.is-exam { background: #f7e8e8; color: #963c46; }
+.lrp-calendar-priority { color: #a34952; background: #f7eeee; border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 650; align-self: start; }
+.planner-myday-wrapper .myday-week-card-completed { opacity: 1; }
+.planner-myday-wrapper .myday-task-completed { color: var(--text-muted); }
+
+.lrp-calendar-flow :is(.lrp-flow-day,.lrp-flow-pending).is-flow-drop {
+  outline: 1px dashed color-mix(in srgb,var(--interactive-accent) 70%,var(--background-primary));
+  outline-offset: -2px;
+  background-color: color-mix(in srgb,var(--interactive-accent) 8%,var(--background-primary));
+}
+.lrp-flow-day { border-radius: 7px; }
+.lrp-flow-list::after { content:""; display:block; height: min(46vh, 260px); }
+.lrp-flow-detail .lrp-task-editor-title { margin: 0 0 4px; }
+
+.lrp-task-editor { display: flex; flex-direction: column; gap: 11px; container-type: inline-size; }
+.lrp-task-editor-modal .modal-content { padding: 8px 5px 5px; }
+:is(.lrp-task-editor,.lrp-flow-detail) input.lrp-task-editor-title {
+  width: 100%; border: 0; padding: 5px 7px; height: auto;
+  background: transparent; box-shadow: none; border-radius: 6px;
+  color: var(--text-normal); font-size: 19px; font-weight: 700;
+}
+:is(.lrp-task-editor,.lrp-flow-detail) input.lrp-task-editor-title:is(:hover,:focus) { background: var(--lrp-row-tint); }
+.lrp-editor-properties { display: flex; flex-wrap: wrap; gap: 5px; }
+.lrp-prop { position: relative; }
+.lrp-prop[hidden] { display: none; }
+.lrp-prop > summary {
+  display: inline-flex; list-style: none; align-items: center; gap: 5px; cursor: pointer;
+  padding: 4px 8px; border-radius: 999px; font-size: 12.5px; color: var(--text-muted);
+  background: var(--lrp-row-tint); border: 1px solid var(--lrp-row-edge);
+}
+.lrp-prop > summary::-webkit-details-marker { display: none; }
+.lrp-prop > summary:hover, .lrp-prop[open] > summary { background: var(--background-modifier-hover); color: var(--text-normal); }
+.lrp-prop-icon, .lrp-prop-icon svg { width: 12px; height: 12px; }
+.lrp-prop-picker {
+  position: absolute; z-index: 2; inset-inline-start: 0; top: calc(100% + 4px);
+  min-width: max-content; display: flex; align-items: center; gap: 4px;
+  background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 8px;
+  padding: 5px;
+}
+.lrp-prop-picker > :is(input,select) { min-width: 110px; }
+.lrp-task-editor input.lrp-editor-path {
+  padding: 3px 7px; border: 0; border-radius: 6px; box-shadow: none; background: var(--lrp-row-tint); font-size: 13px;
+}
+.lrp-subtask-heading { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.lrp-subtask-count { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+progress.lrp-editor-subtask-progress {
+  appearance: none; width: 48px; min-height: 0; height: 3px; padding: 0; border: 0; border-radius: 3px;
+  background: var(--lrp-row-edge);
+}
+.lrp-editor-subtask-progress::-webkit-progress-bar { background: var(--lrp-row-edge); border-radius: 3px; }
+.lrp-editor-subtask-progress::-webkit-progress-value { background: var(--interactive-accent); border-radius: 3px; }
+.lrp-task-editor button.lrp-card-subtask-add { margin-inline-start: auto; padding-inline: 7px; background: transparent; box-shadow: none; }
+.lrp-task-editor .lrp-dispatch-subtask-list {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; max-height: 198px; overflow: auto;
+}
+@container (min-width: 390px) {
+  .lrp-task-editor .lrp-dispatch-subtask-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.lrp-task-editor .lrp-dispatch-subtask {
+  padding: 1px 5px; border-radius: 7px; background: var(--lrp-row-tint);
+  grid-template-columns: 16px minmax(0,1fr) 20px;
+}
+.lrp-task-editor .lrp-dispatch-subtask input[type=checkbox] { width: 16px; }
+.lrp-task-editor .lrp-dispatch-subtask input[type=text] { border: 0; background: transparent; box-shadow: none; padding-inline: 2px; }
+.lrp-task-editor .lrp-dispatch-subtask input[type=text]:focus { background: var(--background-primary); }
+.lrp-task-editor .lrp-dispatch-subtask.is-done input[type=text] { color: var(--text-muted); }
+.lrp-task-editor .lrp-dispatch-subtask button { background: transparent; box-shadow: none; opacity: 0; padding: 0; }
+.lrp-task-editor .lrp-dispatch-subtask:is(:hover,:focus-within) button { opacity: 1; }
+.lrp-editor-note-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.lrp-editor-note-tabs button, .lrp-editor-dispatchers button { min-height: 26px; height: auto; padding: 3px 7px; background: transparent; box-shadow: none; color: var(--text-muted); }
+.lrp-editor-note-tabs button[aria-pressed=true] { background: var(--lrp-row-tint); color: var(--text-normal); font-weight: 600; }
+.lrp-task-editor textarea.lrp-editor-note {
+  field-sizing: content; min-height: 62px; max-height: 220px; border: 0; box-shadow: none;
+  background: var(--lrp-row-tint); border-radius: 8px; padding: 8px;
+}
+.lrp-editor-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+.lrp-editor-feedback { font-size: 11px; color: var(--text-muted); }
+.lrp-editor-dispatchers { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.lrp-month-star-layout {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,29%); gap: 16px; flex: 1; min-height: 0;
+}
+.lrp-month-star-layout .myday-month-scroll { min-height: 0; }
+.lrp-month-star-grid {
+  display: grid; grid-template-columns: 35px repeat(7,minmax(0,1fr));
+  grid-template-rows: 27px; grid-auto-rows: minmax(65px,1fr); min-height: 100%;
+}
+.lrp-month-star-grid > .myday-month-day-name { padding: 3px; font-weight: 550; background: transparent; }
+.lrp-month-week-heading, button.lrp-month-week-link {
+  align-self: stretch; display: grid; place-items: center; font-size: 10.5px; color: var(--text-muted);
+  background: transparent; box-shadow: none; height: auto; padding: 0; border-radius: 0;
+}
+button.lrp-month-star-day {
+  position: relative; display: flex; flex-direction: column; align-items: start; justify-content: start;
+  height: auto; min-width: 0; padding: 6px; gap: 4px; overflow: hidden; box-shadow: none;
+  border: 0; border-top: 1px solid var(--lrp-row-edge); border-inline-start: 1px solid var(--lrp-row-edge);
+  border-radius: 0; background: var(--background-primary); color: var(--text-normal);
+}
+button.lrp-month-star-day:is(:hover,[aria-pressed=true]) { background: var(--lrp-row-tint); }
+.lrp-month-star-day.is-outside > span { opacity: .4; }
+.lrp-month-star-number {
+  align-items: center; justify-content: center; display: inline-flex; border-radius: 50%;
+  min-width: 22px; height: 22px; font-size: 13px; line-height: 1;
+}
+.lrp-month-star-day.is-today .lrp-month-star-number { color: var(--text-accent); font-weight: 700; }
+.lrp-month-star-day.is-complete .lrp-month-star-number {
+  background: color-mix(in srgb,#89b79a 15%,var(--background-primary)); box-shadow: 0 0 0 1px #a7c8b0;
+}
+.lrp-month-star-dots { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; align-content: start; }
+.lrp-month-star-dot {
+  flex: none; width: 5px; height: 5px; border-radius: 50%;
+  background-color: color-mix(in srgb,var(--lrp-dot-color) 72%,var(--background-primary));
+}
+.lrp-month-star-dot.is-done { background: transparent; border: 1px solid var(--lrp-dot-color); opacity: .45; }
+.lrp-month-star-dot.is-important {
+  border: none; background-color: #c97879;
+  clip-path: polygon(50% 0,65% 33%,100% 37%,74% 62%,81% 100%,50% 81%,19% 100%,26% 62%,0 37%,35% 33%);
+}
+.lrp-month-star-progress {
+  position: absolute; inset-inline-start: 0; bottom: 0;
+  height: 2px; width: var(--lrp-day-progress); background: #a7c8b0;
+}
+.lrp-month-day-panel { display: flex; flex-direction: column; min-height: 0; padding-inline-start: 13px; border-inline-start: 1px solid var(--lrp-row-edge); }
+.lrp-month-day-panel h3 { margin: 4px 0 10px; font-size: 15px; }
+.lrp-month-day-items { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 4px; padding-inline-end: 3px; }
+@container lrp-planner-header (max-width: 740px) {
+  .lrp-month-star-layout { grid-template-columns: minmax(0,1fr); }
+  .lrp-month-day-panel { display: none; }
+  button.lrp-month-star-day { padding: 4px 3px; }
+}
+
+/* === 2026-12 Aesthetic & Compact Header Polish === */
+
+/* 1. Consolidated header controls & floating calendar mode menu */
+.lrp-view-btn-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.lrp-calendar-mode-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 8px 24px rgba(34, 24, 54, 0.12);
+  white-space: nowrap;
+}
+.lrp-calendar-mode-popover[hidden] { display: none; }
+.lrp-calendar-mode-popover .myday-mode-btn {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 28px;
+}
+.lrp-header-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lrp-header-week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 4px;
+}
+.lrp-header-week-nav .myday-week-nav-btn,
+.lrp-header-week-nav .myday-week-nav-today {
+  min-height: 29px;
+  height: 29px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+.lrp-header-week-nav .myday-week-nav-btn { padding: 0 6px; }
+.lrp-header-status-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-end: 4px;
+  white-space: nowrap;
+}
+.lrp-header-status-filter .planner-filter-label {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.lrp-header-status-filter select.planner-filter {
+  height: 29px;
+  min-height: 29px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+.lrp-dependency-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 4px;
+}
+.lrp-dependency-top-actions button {
+  padding: 3px 9px;
+  min-height: 28px;
+  height: 28px;
+  font-size: 12.5px;
+  border-radius: 7px;
+  background: var(--lrp-row-tint, var(--background-secondary));
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+  white-space: nowrap;
+}
+.lrp-dependency-top-actions button:hover { background: var(--background-modifier-hover); }
+
+/* Timeline single-row header */
+.lrp-time-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 2px 0 8px;
+}
+.lrp-time-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.lrp-time-head .lrp-time-controls {
+  margin: 0;
+}
+
+/* Board overview compact row with duration + tags + week navigation */
+.lrp-project-overview > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.lrp-project-overview > summary .lrp-project-overview-duration {
+  margin-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 11%, var(--background-primary));
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+.lrp-project-overview > summary .lrp-project-overview-duration-value {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+.lrp-project-overview > summary .lrp-board-navigation {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lrp-board-toolbar-compact {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0 6px;
+}
+
+/* 2. Week view column header: clean month·week badge + pure circle number */
+.planner-myday-wrapper .myday-week-col-header {
+  position: relative;
+  padding: 22px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.planner-myday-wrapper .lrp-week-col-meta {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--text-faint);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+.planner-myday-wrapper .myday-week-col-header .lrp-calendar-add {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}
+.planner-myday-wrapper .myday-week-col-num {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  margin: 1px auto;
+}
+.planner-myday-wrapper .myday-week-col-num-today {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent, #fff);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+}
+
+/* 3. Clear, unmistakable completed state & crisp lesson code badges */
+.lrp-task-check[type="checkbox"]:checked::after {
+  background: #ffffff;
+  mask: var(--lrp-check-shape) center / 13px 13px no-repeat;
+}
+.lrp-dispatch-item.is-done {
+  opacity: 0.62;
+  color: var(--text-faint);
+}
+.lrp-dispatch-item.is-done .lrp-dispatch-title {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-faint) 65%, transparent);
+}
+.planner-myday-wrapper .myday-week-card-completed {
+  opacity: 0.64;
+  background: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
+}
+.planner-myday-wrapper .myday-task-completed {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-faint) 65%, transparent);
+}
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code.is-lesson,
+.planner-myday-wrapper .lrp-calendar-code.is-lesson {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 88%, #1f1b2e 12%);
+}
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code.is-review,
+.planner-myday-wrapper .lrp-calendar-code.is-review {
+  display: inline;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 0.84em;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 82%, #1f1b2e 18%);
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 14%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 38%, transparent);
+}
+.planner-myday-wrapper .myday-week-col .lrp-calendar-code.is-exam,
+.planner-myday-wrapper .lrp-calendar-code.is-exam {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.84em;
+  font-weight: 700;
+  background: #d95d6c;
+  color: #ffffff;
+}
+.planner-myday-wrapper .myday-week-card-completed .lrp-calendar-code {
+  opacity: 0.65;
+}
+
+/* 4. Quick-todo / AI detail editor: title + date on one row, airy subtask input */
+.lrp-editor-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lrp-editor-title-row input.lrp-task-editor-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.lrp-editor-title-row .lrp-prop {
+  flex: none;
+}
+.lrp-editor-title-row .lrp-prop-picker {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+.lrp-editor-properties:empty {
+  display: none;
+}
+.lrp-task-editor .lrp-dispatch-subtask {
+  padding: 4px 8px;
+  gap: 8px;
+  align-items: center;
+  grid-template-columns: 16px minmax(0, 1fr) 22px;
+}
+.lrp-task-editor .lrp-dispatch-subtask input[type=text] {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13.5px;
+}
+.lrp-task-editor .lrp-dispatch-subtask input[type=text]:focus {
+  background: var(--background-primary);
+  border-color: color-mix(in srgb, var(--interactive-accent) 34%, transparent);
+  box-shadow: none;
+}
+
+/* 5. Flow view: balanced 3-column ratio & centered status badge */
+.lrp-calendar-flow {
+  grid-template-columns: minmax(270px, 290px) minmax(420px, 1.05fr) minmax(300px, 0.9fr);
+}
+.lrp-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lrp-preview-chips > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 6. Month star-map: richer dots, tighter height, larger & cleaner side panel */
+.lrp-month-star-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
+  gap: 18px;
+}
+.lrp-month-star-grid {
+  grid-auto-rows: minmax(70px, 96px);
+  min-height: auto;
+}
+button.lrp-month-star-day {
+  padding: 8px 9px;
+  gap: 7px;
+}
+.lrp-month-star-number {
+  min-width: 26px;
+  height: 26px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lrp-month-star-dots {
+  gap: 4px;
+}
+.lrp-month-star-dot {
+  width: 7px;
+  height: 7px;
+  background-color: color-mix(in srgb, var(--lrp-dot-color) 86%, var(--background-primary));
+}
+.lrp-month-star-dot.is-done {
+  border-width: 1.5px;
+  opacity: 0.55;
+}
+.lrp-month-day-panel {
+  padding-inline-start: 16px;
+}
+.lrp-month-day-panel h3 {
+  margin: 4px 0 12px;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+.lrp-month-day-items {
+  gap: 7px;
+}
+.lrp-month-day-items .myday-week-card,
+.lrp-month-day-items .lrp-dispatch-item {
+  padding: 8px 10px;
+  font-size: 14.5px;
+}
+.lrp-month-day-items .myday-week-card-title {
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+/* === 2026-12 Round 2: Board-Inspired Polish, Fixed Popover, Trackpad & Month Plan A === */
+
+/* 1. Floating calendar mode popover (body-mounted, never clipped) */
+.lrp-calendar-mode-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 24%, var(--background-modifier-border));
+  box-shadow: 0 10px 28px rgba(34, 24, 54, 0.15);
+  white-space: nowrap;
+}
+.lrp-calendar-mode-popover .myday-mode-btn {
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 30px;
+  border: 0;
+}
+
+/* 2. Portfolio header filters & all-project board inline tags */
+.lrp-portfolio-header-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.lrp-portfolio-header-filters select {
+  height: 30px;
+  min-height: 30px;
+  font-size: 13px;
+}
+.lrp-portfolio-header-filters .lrp-category-settings {
+  position: relative;
+}
+.lrp-portfolio-header-filters .lrp-category-fields {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 280px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 10px 26px rgba(34, 24, 54, 0.12);
+}
+.lrp-all-project-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lrp-all-project-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: 4px;
+}
+.lrp-all-project-heading .lrp-project-edit-btn {
+  margin-inline-start: auto;
+}
+
+/* 3. Dispatch view: true trackpad horizontal scroll, centered top tools, board-like colored headers */
+.lrp-dispatch-top-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+}
+.lrp-dispatch-top-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  line-height: 1;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.lrp-dispatch-days-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  overscroll-behavior-x: contain;
+}
+.lrp-dispatch-day {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  border: 1px solid var(--lrp-row-edge);
+  background: var(--background-primary);
+}
+.lrp-dispatch-day-head {
+  padding: 9px 11px;
+  margin: 0;
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
+  border-bottom: 1px solid var(--lrp-row-edge);
+}
+.lrp-dispatch-day.is-today {
+  border-color: color-mix(in srgb, var(--interactive-accent) 62%, var(--background-modifier-border));
+}
+.lrp-dispatch-day.is-today .lrp-dispatch-day-head {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+}
+.lrp-dispatch-day-list {
+  padding: 8px;
+  height: calc(6 * 39px + 12px);
+}
+.lrp-dispatch-pool {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  border: 1px solid var(--lrp-row-edge);
+  background: var(--background-primary);
+}
+.lrp-dispatch-pool h3 {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--lrp-row-edge);
+  background: color-mix(in srgb, var(--background-secondary) 85%, var(--background-primary));
+}
+.lrp-dispatch-pool.is-pool-codex h3 {
+  background: color-mix(in srgb, #4f7ec9 11%, var(--background-primary));
+}
+.lrp-dispatch-pool.is-pool-antigravity h3 {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+.lrp-dispatch-pool-body {
+  padding: 10px 12px 12px;
+  flex: 1;
+  overflow: auto;
+}
+
+/* Inline expandable subtasks in dispatch pools */
+.lrp-dispatch-item-wrap {
+  margin-bottom: 6px;
+}
+.lrp-dispatch-item-wrap > .lrp-dispatch-item {
+  margin-bottom: 0;
+}
+.lrp-inline-subtask-toggle {
+  margin-inline-start: auto;
+  flex: none;
+  padding: 2px 7px;
+  min-height: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  opacity: 0.55;
+}
+.lrp-inline-subtask-toggle.has-subtasks,
+.lrp-inline-subtask-toggle.is-expanded,
+.lrp-dispatch-item:hover .lrp-inline-subtask-toggle {
+  opacity: 1;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+}
+.lrp-inline-subtasks {
+  margin: 3px 4px 2px 24px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 60%, var(--background-primary));
+  border-inline-start: 2px solid color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lrp-inline-subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lrp-inline-subtask-row.is-done .lrp-inline-subtask-title {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.lrp-inline-subtasks .lrp-dispatch-input {
+  margin: 2px 0 0;
+}
+.lrp-inline-subtasks .lrp-dispatch-input input {
+  height: 28px;
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border: 1px dashed var(--lrp-row-edge);
+  background: var(--background-primary);
+  box-shadow: none;
+}
+
+/* 4. Task editor & detail card: preview-card aesthetic (no heavy purple input boxes) */
+.lrp-task-editor-modal .modal-content {
+  padding: 12px 10px 8px;
+}
+:is(.lrp-task-editor, .lrp-flow-detail) input.lrp-task-editor-title {
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 4px 6px;
+  font-size: 20px;
+  font-weight: 750;
+}
+:is(.lrp-task-editor, .lrp-flow-detail) input.lrp-task-editor-title:hover {
+  background: var(--lrp-row-tint) !important;
+}
+:is(.lrp-task-editor, .lrp-flow-detail) input.lrp-task-editor-title:focus {
+  background: var(--background-primary) !important;
+  border-color: color-mix(in srgb, var(--interactive-accent) 32%, transparent) !important;
+}
+.lrp-task-editor input.lrp-editor-path {
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  background: var(--lrp-row-tint) !important;
+  padding: 5px 10px;
+  height: 32px;
+  border-radius: 8px;
+}
+.lrp-task-editor input.lrp-editor-path:focus {
+  background: var(--background-primary) !important;
+  border-color: color-mix(in srgb, var(--interactive-accent) 32%, transparent) !important;
+}
+.lrp-editor-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lrp-editor-note-head .lrp-editor-note-tabs {
+  margin: 0;
+}
+.lrp-note-edit-btn {
+  padding: 3px 11px;
+  min-height: 26px;
+  height: 26px;
+  font-size: 12.5px;
+  font-weight: 550;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+  border: 0;
+  box-shadow: none;
+}
+.lrp-note-edit-btn:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 20%, var(--background-primary));
+}
+.lrp-note-display {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--interactive-accent) 5%, var(--background-secondary));
+  color: var(--text-normal);
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  min-height: 56px;
+  cursor: text;
+}
+.lrp-note-display.is-empty {
+  color: var(--text-faint);
+}
+.lrp-note-display[hidden],
+.lrp-task-editor textarea.lrp-editor-note[hidden] {
+  display: none;
+}
+.lrp-task-editor textarea.lrp-editor-note {
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 30%, transparent) !important;
+  box-shadow: none !important;
+  background: var(--background-primary) !important;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* 5. Week view: board-inspired soft header band, larger date numbers, clear left bars for quick/AI */
+.planner-myday-wrapper .myday-week-col {
+  overflow: hidden;
+  border-radius: 10px;
+}
+.planner-myday-wrapper .myday-week-col-header {
+  background: color-mix(in srgb, var(--interactive-accent) 5%, var(--background-secondary));
+  border-bottom: 1px solid var(--lrp-row-edge);
+  padding: 22px 8px 9px;
+}
+.planner-myday-wrapper .myday-week-col-today .myday-week-col-header {
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-col-num {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item {
+  border-inline-start: 3px solid #b8a8c9;
+  background: var(--background-primary);
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item.is-ai {
+  border-inline-start-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-primary));
+}
+.planner-myday-wrapper .lrp-calendar-dispatch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.planner-myday-wrapper .myday-week-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 6. Flow view: wider left sidebar, roomier middle cards, elevated preview-like right card */
+.lrp-calendar-flow {
+  grid-template-columns: minmax(290px, 315px) minmax(420px, 1.05fr) minmax(320px, 0.92fr);
+  gap: 16px;
+}
+.lrp-flow-day {
+  margin-bottom: 14px;
+}
+.lrp-flow-project-items {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lrp-flow-detail {
+  background: var(--background-primary);
+  border: 1px solid var(--lrp-row-edge);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 12px rgba(34, 24, 54, 0.04);
+  align-self: start;
+}
+
+/* 7. Month View Plan A: Star map + Bottom rhythm/milestone bar + Board-style side panel */
+.lrp-month-star-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.lrp-month-star-left .myday-month-scroll {
+  flex: 0 0 auto;
+}
+.lrp-month-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  flex: 1 0 auto;
+  min-height: 140px;
+}
+.lrp-month-summary-card {
+  border: 1px solid var(--lrp-row-edge);
+  border-radius: 11px;
+  background: var(--background-primary);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.lrp-month-summary-head {
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-secondary));
+  border-bottom: 1px solid var(--lrp-row-edge);
+}
+.lrp-month-summary-body {
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+.lrp-month-rhythm-row {
+  display: grid;
+  grid-template-columns: 8px minmax(70px, auto) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.lrp-month-rhythm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.lrp-month-rhythm-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+.lrp-month-rhythm-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lrp-row-tint);
+  overflow: hidden;
+}
+.lrp-month-rhythm-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.lrp-month-rhythm-num {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+button.lrp-month-milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  height: auto;
+  min-height: 28px;
+  border-radius: 7px;
+  background: var(--lrp-row-tint);
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+button.lrp-month-milestone-row:hover {
+  border-color: color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+  background: var(--background-modifier-hover);
+}
+.lrp-month-milestone-date {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.lrp-month-milestone-tag {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f5e6e8;
+  color: #a93f4c;
+  white-space: nowrap;
+}
+.lrp-month-milestone-tag.is-exam {
+  background: #d95d6c;
+  color: #fff;
+}
+.lrp-month-milestone-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lrp-month-day-panel {
+  padding: 0;
+  border: 1px solid var(--lrp-row-edge);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+.lrp-month-day-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+  border-bottom: 1px solid var(--lrp-row-edge);
+}
+.lrp-month-day-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.lrp-month-day-badge {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-accent);
+  background: var(--background-primary);
+}
+.lrp-month-day-items {
+  padding: 12px 14px;
+  gap: 7px;
+}
+.lrp-month-section-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-muted);
+  margin: 4px 0 2px;
+  letter-spacing: 0.02em;
+}
+.lrp-month-project-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* === 2026-12 Round 3: Crisp Card Depth, Uniform All-Around Borders, Pixel Alignment & New Month Layout === */
+
+/* 1. Stronger card feel across dispatch, calendar & month panels */
+.lrp-dispatch-view,
+.planner-myday-wrapper {
+  background: color-mix(in srgb, var(--background-secondary) 38%, var(--background-primary));
+}
+.lrp-dispatch-day,
+.lrp-dispatch-pool,
+.planner-myday-wrapper .myday-week-col,
+.lrp-month-cal-card,
+.lrp-month-day-panel,
+.lrp-month-summary-card,
+.lrp-flow-detail {
+  border: 1.5px solid color-mix(in srgb, var(--interactive-accent) 18%, var(--background-modifier-border));
+  border-radius: 12px;
+  background: var(--background-primary);
+  box-shadow: 0 3px 12px rgba(42, 28, 74, 0.06);
+}
+.lrp-dispatch-day.is-today,
+.planner-myday-wrapper .myday-week-col-today {
+  border-color: color-mix(in srgb, var(--interactive-accent) 68%, var(--background-modifier-border));
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+}
+
+/* 2. Remove awkward thick left stripe; use clean uniform all-around translucent borders */
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item,
+.lrp-dispatch-view .lrp-dispatch-item {
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 88%, var(--interactive-accent) 12%);
+  border-inline-start: 1px solid color-mix(in srgb, var(--background-modifier-border) 88%, var(--interactive-accent) 12%);
+  border-radius: 9px;
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px rgba(38, 26, 66, 0.04);
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item.is-ai,
+.lrp-dispatch-view .lrp-dispatch-item.is-ai {
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 26%, var(--background-modifier-border));
+  border-inline-start: 1px solid color-mix(in srgb, var(--interactive-accent) 26%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--interactive-accent) 5%, var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-card {
+  border: 1.5px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 45%, var(--background-primary));
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 45%, var(--background-primary));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 9%, var(--background-primary));
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 10%, transparent);
+}
+.planner-myday-wrapper .myday-week-card:hover {
+  border-color: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 70%, var(--background-primary));
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 14%, var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-card-completed {
+  border-color: color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+  background: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
+  box-shadow: none;
+}
+
+/* 3. Pixel-perfect vertical alignment for AI badge, state icon, checkbox & title */
+.lrp-dispatch-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+}
+.lrp-dispatch-item .lrp-dispatch-state,
+.lrp-dispatch-item .lrp-assignee,
+.lrp-dispatch-item .lrp-quick-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+.lrp-dispatch-item .lrp-assignee {
+  height: 20px;
+  min-width: 20px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 5px;
+}
+.lrp-dispatch-item .lrp-dispatch-title {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 2px;
+  margin: 0;
+  text-align: left;
+  line-height: 1.35;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lrp-dispatch-item .lrp-dispatch-title:hover {
+  color: var(--text-accent);
+}
+
+/* 4. Dispatch view: bolder date header, soft bottom scroll fade, larger pool fonts & 2-col subtasks */
+.lrp-dispatch-date-label strong {
+  font-size: 15.5px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.lrp-dispatch-week-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--background-primary);
+  border: 1px solid var(--lrp-row-edge);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.lrp-dispatch-day-list {
+  position: relative;
+  padding: 9px 9px 18px;
+  height: calc(6 * 40px + 18px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+}
+.lrp-dispatch-day-list > .lrp-dispatch-item {
+  height: auto;
+  min-height: 36px;
+  margin-bottom: 6px;
+}
+.lrp-dispatch-pool h3 {
+  font-size: 16px;
+  font-weight: 750;
+  padding: 11px 14px;
+}
+.lrp-dispatch-pool .lrp-dispatch-input input {
+  height: 38px;
+  font-size: 15px;
+  padding: 0 11px;
+  border-radius: 8px;
+}
+.lrp-dispatch-pool .lrp-dispatch-item {
+  min-height: 38px;
+  padding: 7px 11px;
+}
+.lrp-inline-subtasks {
+  margin: 5px 4px 4px 30px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--interactive-accent) 4%, var(--background-secondary));
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 16%, var(--background-modifier-border));
+  border-inline-start: 1px solid color-mix(in srgb, var(--interactive-accent) 16%, var(--background-modifier-border));
+  gap: 8px;
+}
+.lrp-inline-subtasks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+.lrp-inline-subtask-row {
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--background-primary);
+  border: 1px solid var(--lrp-row-edge);
+  font-size: 13.5px;
+}
+.lrp-inline-subtasks .lrp-dispatch-input input {
+  height: 31px;
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 7px;
+}
+
+/* 5. Rebuilt Month View: Left (Compact Calendar + Day Tasks & Moods) | Right (Rhythm + Full Milestones) */
+.lrp-month-star-layout {
+  display: grid;
+  grid-template-columns: minmax(420px, 53%) minmax(340px, 47%);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.lrp-month-star-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.lrp-month-cal-card {
+  padding: 8px 10px 10px;
+  flex: 0 0 auto;
+}
+.lrp-month-star-grid {
+  grid-template-columns: 32px repeat(7, minmax(0, 1fr));
+  grid-template-rows: 24px;
+  grid-auto-rows: 54px;
+}
+button.lrp-month-star-day {
+  padding: 5px 6px;
+  gap: 4px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  margin: 1px;
+  background: transparent;
+}
+button.lrp-month-star-day:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-primary));
+}
+button.lrp-month-star-day[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-primary));
+  border-color: var(--interactive-accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+.lrp-month-star-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.lrp-month-star-number {
+  min-width: 22px;
+  height: 22px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.lrp-month-star-mood {
+  font-size: 11px;
+  line-height: 1;
+}
+.lrp-month-star-dots {
+  gap: 3px;
+}
+.lrp-month-star-dot {
+  width: 6px;
+  height: 6px;
+}
+.lrp-month-star-progress {
+  height: 3px;
+  border-radius: 0 0 6px 6px;
+  background: color-mix(in srgb, var(--interactive-accent) 48%, #54a273 52%);
+}
+.lrp-month-star-progress.is-full {
+  background: #54a273;
+}
+.lrp-month-day-panel {
+  flex: 1 1 0;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lrp-month-day-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.lrp-month-day-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lrp-month-day-badge {
+  margin-inline-start: 0;
+}
+.lrp-day-mood-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+button.lrp-day-mood-btn {
+  padding: 2px 8px;
+  min-height: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  border: 1px solid var(--lrp-row-edge);
+  box-shadow: none;
+}
+button.lrp-day-mood-btn:hover {
+  border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  color: var(--text-normal);
+}
+button.lrp-day-mood-btn.is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary));
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+  font-weight: 650;
+}
+.lrp-month-day-items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lrp-month-dispatch-group,
+.lrp-month-project-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lrp-month-dispatch-list .lrp-calendar-dispatch {
+  margin-bottom: 0;
+}
+.lrp-month-star-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.lrp-month-rhythm-card {
+  flex: 0 1 44%;
+  min-height: 180px;
+}
+.lrp-month-focus-card {
+  flex: 1 1 56%;
+  min-height: 220px;
+}
+.lrp-month-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lrp-month-summary-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.lrp-month-summary-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+button.lrp-month-rhythm-row {
+  display: grid;
+  grid-template-columns: 9px minmax(90px, auto) minmax(70px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  height: auto;
+  min-height: 34px;
+  border-radius: 8px;
+  background: var(--lrp-row-tint);
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+button.lrp-month-rhythm-row:hover {
+  border-color: color-mix(in srgb, var(--interactive-accent) 36%, transparent);
+  background: var(--background-modifier-hover);
+}
+
+/* Month Project Detail Modal */
+.lrp-month-project-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.lrp-month-project-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lrp-month-project-modal-title h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+.lrp-month-project-modal-stat {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.lrp-month-project-modal-bar {
+  height: 8px;
+  margin-bottom: 14px;
+}
+.lrp-month-project-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 55vh;
+  overflow: auto;
+  padding-inline-end: 4px;
+}
+.lrp-month-project-modal-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--lrp-row-edge);
+  background: var(--background-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+.lrp-month-project-modal-row:hover {
+  border-color: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 50%, transparent);
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 7%, var(--background-primary));
+}
+.lrp-month-project-modal-row.is-done {
+  opacity: 0.62;
+}
+.lrp-month-project-modal-row.is-done .lrp-month-project-modal-name {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+.lrp-month-project-modal-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+}
+
+/* === 2026-12 Round 4: Crisp Clarity, Side Popover, Inline Pills, Global Checkmarks & Month Polish === */
+
+/* 1. Promote checkmark SVG mask to :root so EVERY view & modal gets the crisp green checkmark */
+:root {
+  --lrp-check-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.2l3 3 6-6.3' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.lrp-task-check[type="checkbox"]:checked::after {
+  content: "";
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  mask: var(--lrp-check-shape) center / 13px 13px no-repeat;
+  -webkit-mask: var(--lrp-check-shape) center / 13px 13px no-repeat;
+}
+
+/* 2. Side popover for quick-todo & AI detail (no dimmed full-screen backdrop, matches task preview card) */
+.lrp-dispatch-popover {
+  position: fixed;
+  z-index: 9998;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 26%, var(--background-modifier-border));
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 14px 40px rgba(30, 20, 56, 0.16), 0 2px 8px rgba(30, 20, 56, 0.06);
+}
+.lrp-dispatch-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+/* 3. Unify dispatch top bar buttons with purple-tinted pill style (match all other views) */
+.lrp-dispatch-top-tools button,
+.lrp-dispatch-view .planner-header-actions > button {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  border-radius: 8px;
+  font-weight: 550;
+  padding: 0 10px;
+  height: 30px;
+  min-height: 30px;
+}
+.lrp-dispatch-top-tools .lrp-dispatch-arrow {
+  min-width: 28px;
+  padding: 0 6px;
+}
+.lrp-dispatch-top-tools button:hover,
+.lrp-dispatch-view .planner-header-actions > button:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 20%, var(--background-primary));
+}
+
+/* 4. Dispatch view: top+bottom scroll fade, tighter subtask indent, exact icon vertical center & inline pills */
+.lrp-dispatch-day-list {
+  padding: 12px 9px 18px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 88%, transparent 100%);
+}
+.lrp-inline-subtasks {
+  margin: 5px 4px 4px 16px;
+}
+.lrp-dispatch-item {
+  min-height: 41px;
+  padding: 7px 11px;
+}
+.lrp-dispatch-item .lrp-dispatch-state {
+  width: 18px;
+  height: 18px;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(0.5px);
+}
+.lrp-dispatch-item .lrp-assignee {
+  height: 20px;
+  min-width: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.lrp-dispatch-item-meta {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+button.lrp-inline-pill {
+  padding: 2px 8px;
+  height: 22px;
+  min-height: 22px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  border: 1px solid transparent;
+  box-shadow: none;
+  line-height: 1;
+  cursor: pointer;
+}
+button.lrp-inline-pill.is-effort-low { background: #e8f5ee; color: #2b7a4b; }
+button.lrp-inline-pill.is-effort-medium { background: #eef2fb; color: #365ea8; }
+button.lrp-inline-pill.is-effort-high { background: #fbecee; color: #b43c4d; }
+button.lrp-inline-pill.is-state-queued { background: #f2eef7; color: #685585; }
+button.lrp-inline-pill.is-state-running { background: #e6f2ff; color: #1d6bc4; }
+button.lrp-inline-pill.is-state-review { background: #fff3e0; color: #b8660a; }
+button.lrp-inline-pill.is-state-done { background: #e5f5ec; color: #267d49; }
+
+/* 5. Crisper, taller, more translucent task cards & right-side project/status pills on wide cards */
+.planner-myday-wrapper .myday-week-card {
+  min-height: 41px;
+  padding: 8px 11px;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 6%, #ffffff);
+  border: 1.5px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 55%, var(--background-primary));
+  box-shadow: 0 2px 6px rgba(34, 24, 54, 0.04);
+}
+.planner-myday-wrapper .myday-week-card.is-wide-card .myday-week-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.planner-myday-wrapper .myday-week-card.is-wide-card .myday-week-card-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.lrp-card-meta-tags {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.lrp-card-project-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 85%, #1a1525 15%);
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 14%, var(--background-primary));
+  white-space: nowrap;
+}
+.lrp-card-status-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  background: #f0eef4;
+  color: #5c546b;
+  white-space: nowrap;
+}
+.lrp-card-status-pill.is-status-in-progress { background: #e3f1ff; color: #1967c2; }
+.lrp-card-status-pill.is-status-completed { background: #e3f5ea; color: #267d49; }
+.lrp-card-status-pill.is-status-overdue { background: #fdebed; color: #c0394d; }
+.lrp-card-status-pill.is-status-blocked { background: #fff2e0; color: #b8660a; }
+
+/* 6. Month view: wider left column, bottom breathing room, aligned weekdays, taller non-overlapping cells, 3-tier progress & milestone highlight */
+.lrp-month-star-layout {
+  grid-template-columns: minmax(460px, 57%) minmax(310px, 43%);
+  padding-bottom: 14px;
+}
+.lrp-month-star-grid {
+  grid-auto-rows: 62px;
+  gap: 2px;
+}
+.lrp-month-star-grid > .myday-month-day-name {
+  text-align: left;
+  padding-inline-start: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+button.lrp-month-star-day {
+  padding: 5px 7px 9px;
+  gap: 4px;
+}
+.lrp-month-star-progress.is-low { background: #8f6dc4; }
+.lrp-month-star-progress.is-mid { background: #3b82d6; }
+.lrp-month-star-progress.is-full { background: #3da366; }
+
+button.lrp-month-star-day.is-milestone-highlight {
+  background: #fff2f3;
+  border-color: #d95d6c;
+  box-shadow: 0 0 0 2px rgba(217, 93, 108, 0.16);
+}
+button.lrp-month-focus-toggle {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--lrp-row-edge);
+  border-radius: 0;
+  cursor: pointer;
+  box-shadow: none;
+  text-align: left;
+}
+button.lrp-month-focus-toggle:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-secondary));
+}
+.lrp-month-focus-card.is-highlighting button.lrp-month-focus-toggle {
+  background: #fcebef;
+  color: #a33242;
+}
+.lrp-month-rhythm-name,
+.lrp-month-milestone-title {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lrp-month-summary-head {
+  font-size: 15px;
+  font-weight: 750;
+}
+
+/* === 2026-12 Round 5: Cohesive Color System (Amber Antigravity, Cobalt Codex, Vivid Status Pills) & 4-Quadrant Month === */
+
+/* 1. Antigravity warm amber & Codex cobalt blue unified across pools, cards, badges & popovers */
+.lrp-dispatch-pool.is-pool-antigravity h3 {
+  background: #fef5d4;
+  color: #6b4c08;
+  border-bottom-color: #eed68a;
+}
+.lrp-dispatch-pool.is-pool-codex h3 {
+  background: #e8f1ff;
+  color: #1e3a6d;
+  border-bottom-color: #bdd4f5;
+}
+.lrp-assignee.is-antigravity {
+  background: #d4941a !important;
+  color: #ffffff !important;
+}
+.lrp-assignee.is-codex {
+  background: #2e66c2 !important;
+  color: #ffffff !important;
+}
+.lrp-dispatch-item.is-assignee-antigravity,
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item.is-assignee-antigravity,
+.lrp-dispatch-view .lrp-dispatch-item.is-assignee-antigravity {
+  background: #fffcf0 !important;
+  border: 1.5px solid #e5bd4c !important;
+  border-inline-start: 1.5px solid #e5bd4c !important;
+}
+.lrp-dispatch-item.is-assignee-antigravity:hover {
+  background: #fdf6db !important;
+}
+.lrp-dispatch-item.is-assignee-codex,
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item.is-assignee-codex,
+.lrp-dispatch-view .lrp-dispatch-item.is-assignee-codex {
+  background: #f4f8ff !important;
+  border: 1.5px solid #8cb4ec !important;
+  border-inline-start: 1.5px solid #8cb4ec !important;
+}
+.lrp-dispatch-item.is-assignee-codex:hover {
+  background: #eaf2ff !important;
+}
+
+/* 2. High-contrast solid status pills matching the crisp preview card (图 4) */
+.lrp-card-status-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #6c7582;
+  color: #ffffff;
+}
+.lrp-card-status-pill.is-status-in-progress { background: #1a88f5; color: #ffffff; }
+.lrp-card-status-pill.is-status-completed { background: #37a461; color: #ffffff; }
+.lrp-card-status-pill.is-status-overdue { background: #dc4558; color: #ffffff; }
+.lrp-card-status-pill.is-status-blocked { background: #e08a1e; color: #ffffff; }
+.lrp-card-status-pill.is-status-not-started { background: #6c7582; color: #ffffff; }
+
+/* Colorful property pills inside quick-todo / AI popover */
+.lrp-prop[data-prop-key="assignee"][data-prop-val="codex"] > summary {
+  background: #2e66c2; color: #fff; border-color: #2e66c2; font-weight: 650;
+}
+.lrp-prop[data-prop-key="assignee"][data-prop-val="antigravity"] > summary {
+  background: #d4941a; color: #fff; border-color: #d4941a; font-weight: 650;
+}
+.lrp-prop[data-prop-key="effort"][data-prop-val="low"] > summary {
+  background: #37a461; color: #fff; border-color: #37a461; font-weight: 650;
+}
+.lrp-prop[data-prop-key="effort"][data-prop-val="medium"] > summary {
+  background: #3468c0; color: #fff; border-color: #3468c0; font-weight: 650;
+}
+.lrp-prop[data-prop-key="effort"][data-prop-val="high"] > summary {
+  background: #dc4558; color: #fff; border-color: #dc4558; font-weight: 650;
+}
+.lrp-prop[data-prop-key="status"][data-prop-val="queued"] > summary {
+  background: #7b5bc4; color: #fff; border-color: #7b5bc4; font-weight: 650;
+}
+.lrp-prop[data-prop-key="status"][data-prop-val="running"] > summary {
+  background: #1a88f5; color: #fff; border-color: #1a88f5; font-weight: 650;
+}
+.lrp-prop[data-prop-key="status"][data-prop-val="review"] > summary {
+  background: #e08a1e; color: #fff; border-color: #e08a1e; font-weight: 650;
+}
+.lrp-prop[data-prop-key="status"][data-prop-val="done"] > summary {
+  background: #37a461; color: #fff; border-color: #37a461; font-weight: 650;
+}
+
+/* Full-width subtask progress bar (matching 图 4 preview card) */
+.lrp-subtask-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.lrp-subtask-progress-row[hidden] { display: none; }
+.lrp-subtask-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-secondary));
+  overflow: hidden;
+}
+.lrp-subtask-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  transition: width 160ms ease;
+}
+.lrp-subtask-progress-pct {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Taller, roomier task cards & crisp left pending list */
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item,
+.lrp-dispatch-view .lrp-dispatch-item,
+.planner-myday-wrapper .myday-week-card {
+  min-height: 44px;
+  padding: 9px 12px;
+}
+.planner-myday-wrapper .myday-week-card-title,
+.lrp-dispatch-item .lrp-dispatch-title {
+  font-size: 15px;
+}
+.lrp-flow-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.lrp-flow-pending-list .lrp-dispatch-item {
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 1.5px solid #ddd6ea;
+  border-radius: 9px;
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px rgba(34, 24, 54, 0.04);
+}
+.lrp-quick-badge {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  background: #f0ebf8;
+  color: #6b5694;
+  white-space: nowrap;
+}
+
+/* 4. All-projects board heading: project-colored week count next to edit button */
+.lrp-all-project-heading-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.lrp-all-project-week-count {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--lrp-project-color, #7b5bc4);
+  background: color-mix(in srgb, var(--lrp-project-color, #7b5bc4) 13%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--lrp-project-color, #7b5bc4) 30%, transparent);
+}
+
+/* 5. Month View 4-Quadrant Layout: Left (Wide compact cal + 2-col Milestones) | Right (Day Tasks w/ 2-col Quick + Rhythm) */
+.lrp-month-star-layout {
+  grid-template-columns: minmax(470px, 54%) minmax(360px, 46%);
+  gap: 16px;
+  padding-bottom: 14px;
+}
+.lrp-month-cal-card {
+  padding: 8px 10px 8px;
+}
+.lrp-month-star-grid {
+  grid-auto-rows: 54px;
+}
+.lrp-month-focus-card {
+  flex: 1 1 0;
+  min-height: 190px;
+}
+.lrp-month-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px 10px;
+}
+.lrp-month-day-panel {
+  flex: 1 1 58%;
+  min-height: 240px;
+}
+.lrp-month-rhythm-card {
+  flex: 0 1 42%;
+  min-height: 185px;
+}
+.lrp-month-day-header,
+.lrp-month-summary-head {
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.lrp-month-day-header h3 {
+  font-size: 15.5px;
+  font-weight: 750;
+}
+/* 2-column grid for quick todos & AI items inside Month Day Panel */
+.lrp-month-dispatch-list .lrp-calendar-dispatch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lrp-month-dispatch-list .lrp-calendar-dispatch > .lrp-dispatch-input {
+  grid-column: 1 / -1;
+}
+
+/* === 2026-12 Round 6: Elevated Card Depth, True Color Purity (De-Purpling), Week 3-Item Split & Month Grid === */
+
+/* 1. True elevated card aesthetic across all major panels */
+.lrp-dispatch-view,
+.planner-myday-wrapper {
+  background: #f4f2f8;
+}
+.lrp-dispatch-day,
+.lrp-dispatch-pool,
+.planner-myday-wrapper .myday-week-col,
+.lrp-month-cal-card,
+.lrp-month-day-panel,
+.lrp-month-summary-card,
+.lrp-flow-detail,
+.lrp-flow-month,
+.lrp-flow-pending {
+  background: #ffffff;
+  border: 1px solid #e2dce9;
+  border-radius: 14px;
+  box-shadow: 0 5px 18px rgba(34, 24, 58, 0.06), 0 1px 3px rgba(34, 24, 58, 0.04);
+}
+
+/* 2. De-purple Codex (pure cobalt) & Antigravity (pure warm amber) pools and cards */
+.lrp-dispatch-pool.is-pool-codex {
+  border: 1.5px solid #8cb4ec !important;
+  box-shadow: 0 5px 18px rgba(46, 102, 194, 0.08), 0 1px 3px rgba(46, 102, 194, 0.04);
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-dispatch-input input {
+  border: 1px solid #b6cef2 !important;
+  color: #1c2433 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-dispatch-input input::placeholder {
+  color: #6b93cc !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-dispatch-title,
+.lrp-dispatch-pool.is-pool-codex .lrp-dispatch-state,
+.lrp-dispatch-item.is-assignee-codex .lrp-dispatch-title,
+.lrp-dispatch-item.is-assignee-codex .lrp-dispatch-state {
+  color: #1c2433 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtask-toggle {
+  background: #e8f1ff;
+  color: #244e94;
+}
+
+.lrp-dispatch-pool.is-pool-antigravity {
+  border: 1.5px solid #e5bd4c !important;
+  box-shadow: 0 5px 18px rgba(212, 148, 26, 0.09), 0 1px 3px rgba(212, 148, 26, 0.05);
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-dispatch-input input {
+  border: 1px solid #edd07c !important;
+  color: #262014 !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-dispatch-input input::placeholder {
+  color: #c29522 !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-dispatch-title,
+.lrp-dispatch-pool.is-pool-antigravity .lrp-dispatch-state,
+.lrp-dispatch-item.is-assignee-antigravity .lrp-dispatch-title,
+.lrp-dispatch-item.is-assignee-antigravity .lrp-dispatch-state {
+  color: #262014 !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtask-toggle {
+  background: #fef5d4;
+  color: #7c580b;
+}
+
+/* Crisp higher-contrast inline pills inside AI pools */
+button.lrp-inline-pill.is-effort-low { background: #37a461; color: #fff; }
+button.lrp-inline-pill.is-effort-medium { background: #3468c0; color: #fff; }
+button.lrp-inline-pill.is-effort-high { background: #dc4558; color: #fff; }
+button.lrp-inline-pill.is-state-queued { background: #5a6475; color: #fff; }
+button.lrp-inline-pill.is-state-running { background: #1a88f5; color: #fff; }
+button.lrp-inline-pill.is-state-review { background: #e08a1e; color: #fff; }
+button.lrp-inline-pill.is-state-done { background: #37a461; color: #fff; }
+
+/* 3. De-purple project preview popover & flow project detail: strictly follow project color + clean black text */
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] {
+  color: #1f2430;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-project,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-meta-text,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-date-line,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-relation,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-context-row {
+  color: #262b38 !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-context-row.is-current {
+  background: color-mix(in srgb, var(--lrp-project-color) 14%, #ffffff) !important;
+  color: #181c24 !important;
+  font-weight: 600;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-close,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-note-edit-btn,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-edit-btn {
+  background: color-mix(in srgb, var(--lrp-project-color) 15%, #ffffff) !important;
+  color: color-mix(in srgb, var(--lrp-project-color) 85%, #111 15%) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] progress::-webkit-progress-value,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-progress-fill,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-subtask-progress-fill {
+  background: var(--lrp-project-color) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-note-display {
+  background: color-mix(in srgb, var(--lrp-project-color) 7%, #f8f9fb) !important;
+  color: #1f2430 !important;
+}
+.lrp-flow-project-rich {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lrp-preview-meta-text {
+  font-size: 13px;
+  font-weight: 550;
+  color: #4b5263;
+}
+.lrp-preview-date-line {
+  font-size: 13px;
+  color: #5c6375;
+}
+
+/* 4. Fix title left-alignment in popover (图 2) & text vertical center in dispatch items (图 8) */
+.lrp-editor-title-row input.lrp-task-editor-title {
+  padding-inline: 0 !important;
+}
+.lrp-dispatch-item .lrp-dispatch-title {
+  padding: 0;
+  line-height: 1.25;
+  transform: translateY(0.5px);
+}
+
+/* 5. Dispatch view: clean left/right edges & gentle bottom-only scroll fade (remove aggressive top fade) */
+.lrp-dispatch-days-scroll {
+  padding: 4px 6px 8px;
+}
+.lrp-dispatch-day-list {
+  padding: 9px 9px 18px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
+}
+
+/* 6. Week view: dashed horizontal divider, top quick/AI capped at 3 rows scrollable, crisp translucent look */
+.planner-myday-wrapper .myday-week-col-body .lrp-calendar-dispatch {
+  max-height: calc(3 * 46px + 20px);
+  overflow-y: auto;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px dashed #dcd6e8;
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item:not(.is-ai) {
+  background: #ffffff;
+  border: 1.5px solid #d9d2e6;
+  box-shadow: 0 2px 5px rgba(34, 24, 58, 0.04);
+}
+.planner-myday-wrapper .lrp-calendar-dispatch .lrp-dispatch-item:not(.is-ai):hover {
+  border-color: #b7a6d6;
+  background: #fcfbfe;
+}
+
+/* 7. Remove thick left stripe on Project Finder items (图 10) & Project Overview bar (图 13): uniform all-around border */
+.lrp-project-overview {
+  border: 1.5px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 45%, #ffffff) !important;
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 45%, #ffffff) !important;
+  background: color-mix(in srgb, var(--lrp-project-color, var(--interactive-accent)) 6%, #ffffff) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px rgba(34, 24, 58, 0.04);
+}
+.lrp-project-finder button[data-project-id],
+.lrp-project-finder .lrp-project-finder-item,
+.lrp-project-finder .lrp-finder-project {
+  border: 1.5px solid color-mix(in srgb, var(--lrp-project-color, #999) 42%, #ffffff) !important;
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--lrp-project-color, #999) 42%, #ffffff) !important;
+  background: color-mix(in srgb, var(--lrp-project-color, #999) 7%, #ffffff) !important;
+  border-radius: 9px !important;
+  margin-bottom: 5px;
+}
+
+/* 8. Month view: wider calendar, subtle grid lines + week divider, unified header tint, clear 2-col milestones & vivid mood badges */
+.lrp-month-star-layout {
+  grid-template-columns: minmax(490px, 56%) minmax(350px, 44%);
+}
+.lrp-month-star-grid {
+  gap: 0;
+  border-top: 1px solid #ebe7f3;
+  border-right: 1px solid #ebe7f3;
+}
+.lrp-month-week-heading,
+button.lrp-month-week-link {
+  border-right: 1.5px solid #dfd8ec;
+  border-bottom: 1px solid #ebe7f3;
+  background: #faf8fd;
+  font-weight: 600;
+}
+.lrp-month-star-grid > .myday-month-day-name {
+  border-bottom: 1px solid #ebe7f3;
+  background: #faf8fd;
+  padding: 5px 8px;
+}
+button.lrp-month-star-day {
+  margin: 0;
+  border-radius: 0;
+  border: 0;
+  border-right: 1px solid #efeaf6;
+  border-bottom: 1px solid #efeaf6;
+}
+button.lrp-month-star-day[aria-pressed="true"] {
+  border-radius: 8px;
+  border: 1.5px solid var(--interactive-accent);
+  z-index: 1;
+}
+/* Unify all 4 month card headers to the exact same soft tint */
+.lrp-month-day-header,
+.lrp-month-summary-head,
+button.lrp-month-focus-toggle {
+  background: #f5f2fa !important;
+  color: #231c33 !important;
+  border-bottom: 1px solid #e6e0f0 !important;
+}
+.lrp-month-focus-card.is-highlighting button.lrp-month-focus-toggle {
+  background: #fcebef !important;
+  color: #a33242 !important;
+}
+/* Crisp 2-column milestones with subtle center divider & card tiles */
+.lrp-month-focus-grid {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  background-image: linear-gradient(to bottom, #e5dfef 0%, #e5dfef 100%);
+  background-size: 1px calc(100% - 20px);
+  background-position: center 10px;
+  background-repeat: no-repeat;
+}
+button.lrp-month-milestone-row {
+  background: #faf9fc;
+  border: 1px solid #e6e0f0;
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+button.lrp-month-milestone-row:hover {
+  background: #f2edfa;
+  border-color: #c5b4e3;
+}
+/* Vivid, clearly visible day mood badge on the calendar cell */
+.lrp-month-star-mood.has-mood {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.lrp-month-star-mood.is-mood-great { background: #e3f7eb; border: 1px solid #7ecfa0; }
+.lrp-month-star-mood.is-mood-good { background: #e6f2ff; border: 1px solid #82b8f5; }
+.lrp-month-star-mood.is-mood-push { background: #fff6db; border: 1px solid #ebc258; }
+.lrp-month-star-mood.is-mood-tired { background: #fdeee8; border: 1px solid #eb9e7c; }
+
+/* === 2026-12 Round 7: Restore Native Theme Canvas, Remove Week Split, 100% Pure Project/Pool Color === */
+
+/* 1. Keep ALL 6 views on the exact same native Obsidian theme background */
+.lrp-dispatch-view,
+.planner-myday-wrapper {
+  background: var(--background-primary) !important;
+}
+
+/* 2. Remove the 3-row scroll cap & dashed divider in Week View */
+.planner-myday-wrapper .myday-week-col-body .lrp-calendar-dispatch {
+  max-height: none !important;
+  overflow-y: visible !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 6px !important;
+  border-bottom: 0 !important;
+}
+
+/* 3. De-purple expanded subtasks inside Codex (pure blue) & Antigravity (pure warm amber) pools */
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtasks {
+  background: #f2f7ff !important;
+  border: 1px solid #b6cef2 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtask-row {
+  background: #ffffff !important;
+  border: 1px solid #c9ddf8 !important;
+  color: #1c2433 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtask-row .lrp-task-check:not(:checked) {
+  border-color: #6b96d6 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtasks .lrp-dispatch-input input {
+  border: 1px dashed #9fc0ee !important;
+  color: #1c2433 !important;
+}
+.lrp-dispatch-pool.is-pool-codex .lrp-inline-subtasks .lrp-dispatch-input input::placeholder {
+  color: #6b93cc !important;
+}
+
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtasks {
+  background: #fffbec !important;
+  border: 1px solid #edd07c !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtask-row {
+  background: #ffffff !important;
+  border: 1px solid #f0da96 !important;
+  color: #262014 !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtask-row .lrp-task-check:not(:checked) {
+  border-color: #d4a22c !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtasks .lrp-dispatch-input input {
+  border: 1px dashed #e2bd55 !important;
+  color: #262014 !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity .lrp-inline-subtasks .lrp-dispatch-input input::placeholder {
+  color: #c29522 !important;
+}
+
+/* 4. 100% pure project-color theming on task preview popovers & Flow right detail card (zero leftover purple) */
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] {
+  --interactive-accent: var(--lrp-project-color);
+  --text-accent: var(--lrp-project-color);
+  border-color: color-mix(in srgb, var(--lrp-project-color) 35%, #e2e5ec) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] h3,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] h4,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] input.lrp-task-editor-title,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-dates,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-inline-progress-value,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-editor-note-tabs button {
+  color: #1b1f2a !important;
+}
+/* Project name header: crisp breathing room & prominent project-colored badge */
+.lrp-flow-detail-head {
+  margin-bottom: 12px !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--lrp-project-color) 88%, #111 12%) !important;
+  background: color-mix(in srgb, var(--lrp-project-color) 13%, #ffffff) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-project::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lrp-project-color);
+}
+/* Buttons (close ×, edit), date pill, unchecked box, progress track & fill ALL follow project color */
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-header > button,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-description-heading > button,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-note-edit-btn {
+  background: color-mix(in srgb, var(--lrp-project-color) 15%, #ffffff) !important;
+  color: color-mix(in srgb, var(--lrp-project-color) 88%, #111 12%) !important;
+  border: 1px solid color-mix(in srgb, var(--lrp-project-color) 28%, transparent) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-prop > summary {
+  background: color-mix(in srgb, var(--lrp-project-color) 10%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--lrp-project-color) 32%, transparent) !important;
+  color: color-mix(in srgb, var(--lrp-project-color) 86%, #111 14%) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-context-state:not(.is-complete) {
+  color: color-mix(in srgb, var(--lrp-project-color) 78%, #222 22%) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-parent-progress progress,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-parent-progress progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--lrp-project-color) 16%, #ffffff) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-parent-progress progress::-webkit-progress-value {
+  background: var(--lrp-project-color) !important;
+}
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-preview-description-body,
+:is(.lrp-task-preview, .lrp-flow-detail)[style*="--lrp-project-color"] .lrp-note-display {
+  background: color-mix(in srgb, var(--lrp-project-color) 8%, #ffffff) !important;
+  color: #1b1f2a !important;
+}
+
+/* Use one reading width for task details, including anchored and docked cards. */
+:is(.lrp-task-preview, .lrp-dispatch-popover, .modal.lrp-task-editor-modal, .lrp-flow-detail, .planner-detail-wrapper .lrp-detail-cards) {
+  --lrp-task-detail-max-width: 408px;
+  box-sizing: border-box;
+}
+:is(.lrp-task-preview, .lrp-dispatch-popover, .modal.lrp-task-editor-modal) {
+  inline-size: min(var(--lrp-task-detail-max-width), calc(100vw - 32px));
+  min-inline-size: 0;
+}
+:is(.lrp-flow-detail, .planner-detail-wrapper .lrp-detail-cards) {
+  inline-size: 100%;
+  max-inline-size: var(--lrp-task-detail-max-width);
+}
+.planner-detail-wrapper .lrp-detail-cards { margin-inline: auto; }
+
+/* Board previews keep their column hue at a readable text contrast. */
+.lrp-task-preview.lrp-board-task-preview {
+  --lrp-board-column-color: var(--lrp-project-color);
+  --text-normal: var(--lrp-board-ink-base);
+}
+.lrp-task-preview.lrp-board-task-preview :is(h3, h4, .lrp-preview-dates, .lrp-inline-progress-value, .lrp-preview-description-body) {
+  color: var(--text-normal) !important;
+}
+.lrp-task-preview :is(h3, .lrp-preview-relation, .lrp-preview-description-body) {
+  overflow-wrap: anywhere;
+}
+.lrp-task-preview.lrp-board-task-preview .lrp-preview-context-title { font-weight: 500; }
+.lrp-task-preview.lrp-board-task-preview .lrp-preview-context-row.is-current .lrp-preview-context-title { font-weight: 650; }
+.lrp-task-preview.lrp-board-task-preview[style] :is(.lrp-preview-project, .lrp-preview-header > button, .lrp-preview-description-heading > button) {
+  color: var(--lrp-board-column-ink) !important;
+  background: var(--lrp-board-column-wash) !important;
+}
+.lrp-task-preview.lrp-board-task-preview[style] :is(.lrp-preview-header, .lrp-preview-description-heading) > button:is(:hover, :focus-visible) {
+  color: var(--lrp-board-column-ink-strong) !important;
+  background: var(--lrp-board-column-hover) !important;
+}
+.lrp-task-preview.lrp-board-task-preview .lrp-preview-description-body {
+  background: var(--lrp-board-column-wash) !important;
+  font-weight: 500;
+}
+
+/* === 2026-12 Round 8: Sink All Completed to Bottom, Blend Card Surface with Theme, Uniform Project Finder Borders === */
+
+/* 1. Completed sink container at the very bottom of each day column */
+.lrp-completed-sink {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lrp-completed-sink[hidden] { display: none; }
+
+/* 2. Blend large panel surfaces naturally with native Obsidian theme background (no harsh stark white) */
+.lrp-dispatch-day,
+.lrp-dispatch-pool,
+.planner-myday-wrapper .myday-week-col,
+.lrp-month-cal-card,
+.lrp-month-day-panel,
+.lrp-month-summary-card,
+.lrp-flow-detail,
+.lrp-flow-month,
+.lrp-flow-pending {
+  background: var(--background-primary) !important;
+}
+.lrp-dispatch-pool.is-pool-codex {
+  background: color-mix(in srgb, #2e66c2 3%, var(--background-primary)) !important;
+}
+.lrp-dispatch-pool.is-pool-antigravity {
+  background: color-mix(in srgb, #d4941a 4%, var(--background-primary)) !important;
+}
+
+/* 3. Project Finder sidebar items: remove thick left stripe, unify to all-around deep project border + light tint */
+.lrp-project-finder-group > button {
+  border: 1.5px solid color-mix(in srgb, var(--lrp-project-color, #999999) 55%, var(--background-primary)) !important;
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--lrp-project-color, #999999) 55%, var(--background-primary)) !important;
+  background: color-mix(in srgb, var(--lrp-project-color, #999999) 9%, var(--background-primary)) !important;
+  border-radius: 9px !important;
+  padding: 7px 11px !important;
+  margin: 0 0 6px 0 !important;
+  box-shadow: 0 1px 3px rgba(34, 24, 58, 0.04) !important;
+}
+.lrp-project-finder-group > button::before,
+.lrp-project-finder-group > button::after {
+  display: none !important;
+  content: none !important;
+}
+.lrp-project-finder-group > button:hover,
+.lrp-project-finder-group > button[aria-pressed="true"] {
+  border-color: var(--lrp-project-color, #7b5bc4) !important;
+  background: color-mix(in srgb, var(--lrp-project-color, #7b5bc4) 16%, var(--background-primary)) !important;
+}
+
+/* Planner views share one surface, edge and header weight. */
+:is(.planner-myday-wrapper,.lrp-dispatch-view,.planner-board-wrapper) {
+  --lrp-panel-edge: color-mix(in srgb, var(--interactive-accent) 27%, var(--background-primary));
+  --lrp-panel-header: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
+  --lrp-panel-radius: 14px;
+  --lrp-item-radius: 10px;
+}
+:is(.planner-myday-wrapper,.lrp-dispatch-view)
+:is(.lrp-month-cal-card,.lrp-month-day-panel,.lrp-month-summary-card,.lrp-flow-month,.lrp-flow-pending,.lrp-flow-detail,.lrp-dispatch-day,.lrp-dispatch-pool) {
+  border: 1px solid var(--lrp-panel-edge);
+  border-radius: var(--lrp-panel-radius);
+  box-shadow: none;
+}
+.lrp-month-star-layout :is(.lrp-month-day-header,.lrp-month-summary-head) {
+  background: var(--lrp-panel-header) !important;
+  color: var(--text-normal) !important;
+  border-bottom: 1px solid var(--lrp-panel-edge) !important;
+  border-radius: calc(var(--lrp-panel-radius) - 1px) calc(var(--lrp-panel-radius) - 1px) 0 0;
+}
+
+/* Weekly calendar: seven compact lanes under one date strip. */
+.myday-week-scroll {
+  padding: 12px 12px 24px;
+}
+.myday-week-scroll .myday-week-columns {
+  grid-template-columns: repeat(7, minmax(166px, 1fr));
+  align-items: start;
+  gap: 12px;
+  min-height: 0;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col {
+  min-width: 0;
+  min-height: 86px;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--lrp-item-radius);
+  background: transparent !important;
+  box-shadow: none;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col.myday-drop-target {
+  outline: 1px dashed var(--interactive-accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary)) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  min-height: 46px;
+  padding: 6px 7px;
+  border: 1.25px solid var(--lrp-panel-edge);
+  border-radius: var(--lrp-item-radius);
+  background: var(--lrp-panel-header);
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col:first-child .myday-week-col-header {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-today .myday-week-col-header {
+  border-color: #d69a35;
+  background: color-mix(in srgb, #e3a444 14%, var(--background-primary));
+  box-shadow: 0 0 0 1px color-mix(in srgb, #e3a444 28%, transparent),
+    0 2px 7px color-mix(in srgb, #e3a444 20%, transparent);
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-day {
+  padding-inline-start: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-num {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  background: transparent;
+  color: var(--text-normal);
+  box-shadow: none;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-num-today {
+  color: color-mix(in srgb, #b47a1d 60%, var(--text-normal));
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-count {
+  margin: 0 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-header .lrp-calendar-add {
+  position: static;
+  margin: 0;
+  min-width: 23px;
+  width: 23px;
+  height: 26px;
+  padding: 0;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--text-accent);
+  opacity: .9;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-body {
+  overflow: visible;
+  padding: 10px 0 0;
+  gap: 8px;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-body .lrp-calendar-dispatch {
+  margin-bottom: 0 !important;
+  gap: 8px;
+}
+
+.planner-header button.lrp-calendar-mode-trigger {
+  width: auto;
+  min-width: max-content;
+  flex-basis: auto;
+  gap: 5px;
+  padding-inline: 8px;
+}
+.lrp-calendar-mode-caption { color: inherit; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.lrp-calendar-mode-caption::after { content: " ▾"; }
+.lrp-header-week-nav .lrp-viewed-week {
+  align-self: center;
+  padding: 4px 6px;
+  color: var(--text-normal);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+@container lrp-planner-header (max-width: 550px) {
+  .planner-myday-wrapper .planner-header:has(.lrp-viewed-week) > .planner-header-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Project and state labels support the title without crowding it. */
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-flow-list,.lrp-month-day-items) .myday-week-card {
+  border: 1px solid color-mix(in srgb, var(--lrp-project-color) 20%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--lrp-project-color) 8%, var(--background-primary));
+  box-shadow: none;
+}
+.planner-myday-wrapper .lrp-flow-list .myday-week-card.is-wide-card .myday-week-card-top {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 7px;
+}
+.planner-myday-wrapper .lrp-flow-list .myday-week-card.is-wide-card .myday-week-card-title {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.planner-myday-wrapper .lrp-flow-list .myday-week-card.is-wide-card .lrp-task-first-line-check {
+  align-self: start;
+  height: 1.45em;
+  display: flex;
+  align-items: center;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-flow-list) .myday-week-card-top .lrp-task-check {
+  margin-block-start: 0;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-flow-list) .lrp-calendar-priority {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+}
+.lrp-flow-list .myday-week-card-top:has(.lrp-calendar-priority) {
+  grid-template-columns: 16px minmax(0, 1fr) auto auto !important;
+}
+.lrp-flow-list .lrp-card-meta-tags {
+  grid-column: 3;
+  grid-row: 1;
+}
+.lrp-flow-list .lrp-card-meta-tags {
+  width: max-content;
+  max-width: min(44cqw, 320px);
+}
+.lrp-flow-list .myday-week-card-top:has(.lrp-calendar-priority) .lrp-card-meta-tags { grid-column: 4; }
+:is(.myday-week-scroll,.lrp-flow-list,.lrp-month-day-items) .lrp-card-project-pill {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--lrp-project-color) 48%, var(--text-normal));
+}
+:is(.myday-week-scroll,.lrp-flow-list,.lrp-month-day-items) .lrp-card-status-pill {
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--text-muted) 8%, var(--background-primary));
+  color: var(--text-muted);
+  font-weight: 550;
+}
+:is(.myday-week-scroll,.lrp-flow-list,.lrp-month-day-items) .lrp-card-status-pill.is-status-overdue {
+  background: color-mix(in srgb, var(--text-error) 11%, var(--background-primary));
+  color: var(--text-error);
+}
+:is(.myday-week-scroll,.lrp-flow-list,.lrp-month-day-items) .lrp-card-status-pill.is-status-blocked {
+  background: color-mix(in srgb, #d4941a 16%, var(--background-primary));
+  color: color-mix(in srgb, #d4941a 45%, var(--text-normal));
+}
+.planner-myday-wrapper .lrp-calendar-flow :is(.myday-week-card,.lrp-dispatch-item).is-flow-selected {
+  outline: 1px solid var(--lrp-project-color, var(--interactive-accent));
+  outline-offset: -1px;
+}
+.lrp-flow-list { container: lrp-flow-list / inline-size; }
+.lrp-flow-list::after { height: 85%; }
+.planner-myday-wrapper .lrp-calendar-flow {
+  grid-template-columns: minmax(230px, 0.72fr) minmax(470px, 1.67fr) minmax(350px, 1.22fr);
+  gap: 16px;
+}
+@container (max-width: 1090px) {
+  .planner-myday-wrapper .lrp-calendar-flow {
+    grid-template-columns: minmax(190px, 27%) minmax(0, 1fr);
+  }
+  .planner-myday-wrapper .lrp-flow-detail { display: none; }
+}
+@container (max-width: 560px) {
+  .planner-myday-wrapper .lrp-calendar-flow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+.lrp-flow-completed > summary,
+.lrp-day-mood-control > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--text-muted);
+}
+.lrp-flow-completed > summary { font-size: 12px; padding: 4px 8px; }
+.lrp-flow-completed[open] > summary { margin-block-end: 6px; }
+.lrp-flow-pending-list .lrp-dispatch-item { box-shadow: none; }
+.lrp-flow-pending-list .lrp-quick-badge { color: var(--text-muted); }
+@container lrp-flow-list (max-width: 429px) {
+  .lrp-flow-day .lrp-card-meta-tags,
+  .lrp-flow-day .myday-week-card-top:has(.lrp-calendar-priority) .lrp-card-meta-tags {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: end;
+    max-width: 100%;
+  }
+}
+
+/* AI pool accents apply to headers, fields, task rows and expanded checklists. */
+.lrp-dispatch-view .is-pool-codex {
+  --lrp-pool-color: #2e66c2;
+  --lrp-pool-ink: #274d87;
+}
+.lrp-dispatch-view .is-pool-antigravity {
+  --lrp-pool-color: #bd8824;
+  --lrp-pool-ink: #78540e;
+}
+.theme-dark .lrp-dispatch-view .is-pool-codex { --lrp-pool-ink: #b3d0ff; }
+.theme-dark .lrp-dispatch-view .is-pool-antigravity { --lrp-pool-ink: #f3ca7b; }
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) {
+  --lrp-pool-edge: color-mix(in srgb, var(--lrp-pool-color) 23%, var(--background-primary));
+  --lrp-pool-surface: color-mix(in srgb, var(--lrp-pool-color) 5%, var(--background-primary));
+  --interactive-accent: var(--lrp-pool-color);
+  border: 1px solid var(--lrp-pool-edge) !important;
+  background: var(--lrp-pool-surface) !important;
+  box-shadow: none;
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) h3 {
+  color: var(--lrp-pool-ink);
+  background: color-mix(in srgb, var(--lrp-pool-color) 12%, var(--background-primary));
+  border-bottom-color: var(--lrp-pool-edge);
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity)
+:is(.lrp-dispatch-input input,.lrp-dispatch-item,.lrp-inline-subtasks,.lrp-inline-subtask-row,.lrp-inline-subtask-toggle) {
+  border-color: var(--lrp-pool-edge) !important;
+  background: var(--background-primary) !important;
+  box-shadow: none;
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-dispatch-input input,
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-dispatch-input input::placeholder {
+  color: var(--lrp-pool-ink) !important;
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-dispatch-input input:focus {
+  border-color: var(--lrp-pool-color) !important;
+  outline: 1px solid var(--lrp-pool-edge);
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity)
+:is(.lrp-dispatch-item:hover,.lrp-inline-subtask-row:hover,.lrp-inline-subtask-toggle:hover) {
+  background: var(--lrp-pool-surface) !important;
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-dispatch-title,
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-inline-subtask-toggle {
+  color: var(--lrp-pool-ink) !important;
+}
+.lrp-dispatch-view .lrp-dispatch-pool:is(.is-pool-codex,.is-pool-antigravity) .lrp-inline-pill.is-effort-medium {
+  color: var(--lrp-pool-ink);
+  background: var(--lrp-pool-edge);
+}
+
+/* Calendar rows use the rounded, tinted surfaces of the dispatch cards. */
+:is(.planner-myday-wrapper,.lrp-dispatch-view) :is(.is-assignee-codex,.is-assignee-antigravity),
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor[data-assignee]) {
+  --lrp-task-edge-weight: 67%;
+}
+:is(.planner-myday-wrapper,.lrp-dispatch-view) .is-assignee-codex,
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor[data-assignee="codex"]) {
+  --lrp-provider-color: #3f7bd0;
+}
+:is(.planner-myday-wrapper,.lrp-dispatch-view) .is-assignee-antigravity,
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor[data-assignee="antigravity"]) {
+  --lrp-provider-color: #d99a1f;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card,.lrp-dispatch-item),
+.lrp-dispatch-view .lrp-dispatch-day-list .lrp-dispatch-item {
+  --lrp-task-tint: var(--lrp-provider-color,var(--lrp-project-color,var(--interactive-accent)));
+  border: 1.4px solid color-mix(in srgb, var(--lrp-task-tint) var(--lrp-task-edge-weight, 30%), var(--background-primary)) !important;
+  border-radius: var(--lrp-item-radius);
+  background: color-mix(in srgb, var(--lrp-task-tint) 7%, var(--background-primary)) !important;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--lrp-task-tint) 8%, transparent);
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card,.lrp-dispatch-item),
+.lrp-dispatch-view .lrp-dispatch-day-list .lrp-dispatch-item {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card,.lrp-dispatch-item):hover,
+.lrp-dispatch-view .lrp-dispatch-day-list .lrp-dispatch-item:hover {
+  background: color-mix(in srgb, var(--lrp-task-tint) 10%, var(--background-primary)) !important;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card-completed,.lrp-dispatch-item.is-done),
+.lrp-dispatch-view .lrp-dispatch-item.is-done {
+  opacity: .7;
+  box-shadow: none;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card-completed,.lrp-dispatch-item.is-done):not(:hover),
+.lrp-dispatch-view .lrp-dispatch-item.is-done:not(:hover) {
+  border-color: var(--lrp-panel-edge) !important;
+  background: var(--background-secondary) !important;
+}
+.planner-myday-wrapper :is(.myday-task-completed,.lrp-dispatch-item.is-done button.lrp-dispatch-title),
+.lrp-dispatch-view .lrp-dispatch-item.is-done button.lrp-dispatch-title {
+  color: var(--text-muted) !important;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-muted) 65%, transparent);
+  text-decoration-thickness: 1px;
+}
+.planner-myday-wrapper :is(.myday-week-card-completed,.lrp-dispatch-item.is-done):focus-within,
+.lrp-dispatch-view .lrp-dispatch-item.is-done:focus-within {
+  opacity: .9;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-card-top {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 5px;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-calendar-flow,.lrp-month-day-items,.lrp-day-task-list)
+:is(.myday-week-card-title,button.lrp-dispatch-title) {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 550;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.planner-myday-wrapper .lrp-flow-list .myday-week-card.is-wide-card .myday-week-card-title { font-size: 15px; }
+.planner-myday-wrapper .myday-week-scroll .myday-week-card-top .lrp-task-first-line-check {
+  align-self: start;
+  width: 15px;
+  height: 19px;
+  display: flex;
+  align-items: center;
+}
+.planner-myday-wrapper :is(.myday-week-scroll,.lrp-flow-list) .lrp-dispatch-item .lrp-dispatch-title {
+  height: auto;
+  transform: none;
+}
+.planner-myday-wrapper .myday-week-scroll .lrp-dispatch-item .lrp-assignee {
+  min-width: 21px;
+  height: 21px;
+  padding-inline: 4px;
+}
+.planner-myday-wrapper .myday-week-scroll .lrp-dispatch-item time { margin-inline-start: auto; }
+.lrp-flow-day .lrp-flow-project-items,
+.lrp-flow-day .lrp-completed-sink { gap: 8px; }
+.lrp-flow-day .lrp-calendar-dispatch { gap: 8px; margin-block-end: 10px; }
+.lrp-flow-day:has(.lrp-calendar-dispatch,.lrp-flow-project-items:not(:empty))
+> :is(.lrp-flow-completed,.lrp-completed-sink:not([hidden])) { margin-block-start: 10px; }
+.lrp-month-day-items .lrp-calendar-dispatch { gap: 8px 10px; }
+.lrp-month-day-items .lrp-month-project-group { gap: 8px; }
+.lrp-month-day-items .lrp-card-meta-tags { max-width: 48%; }
+.lrp-dispatch-view .lrp-dispatch-day-list {
+  --lrp-dispatch-task-height: 44px;
+  --lrp-dispatch-task-gap: 7px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lrp-dispatch-task-gap);
+  height: calc(4 * var(--lrp-dispatch-task-height) + 3 * var(--lrp-dispatch-task-gap) + 18px);
+  padding: 9px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.lrp-dispatch-view .lrp-dispatch-day-list > .lrp-dispatch-item {
+  box-sizing: border-box;
+  flex: none;
+  min-height: var(--lrp-dispatch-task-height);
+  margin-block-end: 0;
+}
+@container lrp-flow-list (min-width: 468px) {
+  .planner-myday-wrapper .lrp-flow-list .lrp-calendar-dispatch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+  .lrp-flow-list .lrp-calendar-dispatch > .lrp-dispatch-input { grid-column: 1 / -1; }
+  .lrp-flow-list .lrp-calendar-dispatch > .lrp-dispatch-item { min-width: 0; }
+}
+
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal) {
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"])) {
+  --interactive-accent: var(--lrp-provider-color);
+  border-color: color-mix(in srgb, var(--lrp-provider-color) 50%, var(--background-primary));
+  background: color-mix(in srgb, var(--lrp-provider-color) 4%, var(--background-primary)) !important;
+}
+.lrp-task-editor { gap: 15px; }
+.lrp-task-editor .lrp-dispatch-subtask { min-height: 39px; padding: 6px 9px; }
+.lrp-task-editor .lrp-dispatch-subtask input[type="text"] { font-size: 14px; }
+.lrp-task-editor :is(.lrp-note-display,textarea.lrp-editor-note) { min-height: 66px; font-size: 14px; }
+
+/* Month details: keep the selected date in front and condense secondary controls. */
+.lrp-day-mood-control { position: relative; margin-inline-start: auto; }
+.lrp-day-mood-control > summary { font-size: 12px; white-space: nowrap; padding: 3px 5px; }
+.lrp-day-mood-control > .lrp-day-mood-bar {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 5px);
+  padding: 6px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+/* Align both month summary cards on a shared lower track. */
+.planner-myday-wrapper .lrp-month-star-layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(330px, 1fr);
+  gap: 16px 18px;
+  padding: 0 2px 38px;
+  overflow: auto;
+}
+.lrp-month-star-layout > :is(.lrp-month-cal-card,.lrp-month-day-panel,.lrp-month-summary-card) {
+  min-width: 0;
+  min-height: 0;
+}
+.lrp-month-star-layout > .lrp-month-day-panel {
+  display: flex;
+  overflow: visible;
+  contain: size;
+}
+.lrp-month-star-layout > .lrp-month-summary-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lrp-month-star-layout .lrp-month-summary-head {
+  margin: 0;
+  min-height: 46px;
+}
+.lrp-month-star-layout .lrp-month-star-grid { grid-auto-rows: clamp(55px, 6.7vh, 64px); }
+.lrp-month-star-layout .lrp-month-rhythm-row {
+  grid-template-columns: 8px minmax(0, 46%) minmax(28px, 1fr) 42px;
+  min-height: 42px;
+}
+.lrp-month-star-layout :is(.lrp-month-rhythm-name,.lrp-month-milestone-title) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.lrp-month-star-layout .lrp-month-milestone-row {
+  height: auto;
+  min-height: 37px;
+}
+@container (max-width: 775px) {
+  .planner-myday-wrapper .lrp-month-star-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content;
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+  .lrp-month-star-layout > .lrp-month-cal-card .myday-month-scroll { overflow: visible; }
+  .lrp-month-star-layout > .lrp-month-day-panel {
+    min-height: 176px;
+    max-height: 330px;
+    contain: none;
+  }
+  .lrp-month-star-layout > .lrp-month-summary-card { min-height: 172px; }
+  .lrp-month-star-layout .lrp-month-summary-body { max-height: 230px; }
+}
+@container (max-width: 485px) {
+  .lrp-month-star-layout .lrp-month-star-grid { grid-auto-rows: 62px; }
+  .lrp-month-star-layout .lrp-month-focus-grid,
+  .lrp-month-star-layout .lrp-month-dispatch-list .lrp-calendar-dispatch {
+    grid-template-columns: minmax(0, 1fr);
+    background-image: none;
+  }
+}
+
+/* === LRP Visual Polish: AI Provider Modal & Weekly Stack Header === */
+
+/* 1. AI Task Modal: clean theme surface + full provider color (Codex blue / Antigravity amber) */
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor[data-assignee="codex"]) {
+  --lrp-provider-color: #2e66c2;
+  --lrp-provider-ink: #173a75;
+  --lrp-provider-muted: #5273a8;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor[data-assignee="antigravity"]) {
+  --lrp-provider-color: #d4941a;
+  --lrp-provider-ink: #6e4a08;
+  --lrp-provider-muted: #9a742c;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"])) {
+  --interactive-accent: var(--lrp-provider-color);
+  --text-accent: var(--lrp-provider-color);
+  --text-normal: var(--lrp-provider-ink);
+  --text-muted: var(--lrp-provider-muted);
+  --text-faint: color-mix(in srgb, var(--lrp-provider-color) 52%, var(--background-primary));
+  background: var(--background-primary) !important;
+  border-color: color-mix(in srgb, var(--lrp-provider-color) 52%, var(--background-primary)) !important;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"])) :is(.lrp-dispatch-popover-head,.lrp-flow-detail-head) {
+  color: var(--lrp-provider-ink) !important;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"])) :is(.lrp-dispatch-popover-head button,.lrp-preview-close,.lrp-note-edit-btn,.lrp-preview-edit-btn,.modal-close-button) {
+  background: color-mix(in srgb, var(--lrp-provider-color) 13%, var(--background-primary)) !important;
+  color: var(--lrp-provider-ink) !important;
+  border: 1px solid color-mix(in srgb, var(--lrp-provider-color) 30%, var(--background-primary)) !important;
+}
+:is(.lrp-flow-detail,.lrp-dispatch-popover,.lrp-task-editor-modal):has(.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"])) :is(.lrp-dispatch-popover-head button,.lrp-preview-close,.lrp-note-edit-btn,.lrp-preview-edit-btn):hover {
+  background: color-mix(in srgb, var(--lrp-provider-color) 22%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="status"][data-prop-val="queued"] > summary {
+  background: var(--lrp-provider-color) !important;
+  border-color: var(--lrp-provider-color) !important;
+  color: #ffffff !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) :is(input.lrp-task-editor-title,.lrp-subtask-heading,.lrp-inline-progress-value,.lrp-editor-note-tabs button[aria-pressed="true"],.lrp-dispatch-subtask input[type="text"],.lrp-note-display) {
+  color: var(--lrp-provider-ink) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) :is(.lrp-subtask-count,.lrp-editor-note-tabs button:not([aria-pressed="true"]),button.lrp-card-subtask-add) {
+  color: var(--lrp-provider-muted) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) input::placeholder {
+  color: color-mix(in srgb, var(--lrp-provider-color) 55%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) input[type="checkbox"]:not(:checked) {
+  border-color: color-mix(in srgb, var(--lrp-provider-color) 65%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-editor-subtask-progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--lrp-provider-color) 14%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-editor-subtask-progress::-webkit-progress-value {
+  background: var(--lrp-provider-color) !important;
+}
+
+/* 2. Weekly stack view: distinct taller header bar + deep purple outline for today column */
+.planner-myday-wrapper .myday-week-scroll .myday-week-columns {
+  gap: 10px;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col {
+  padding: 6px;
+  border: 2px solid transparent !important;
+  border-radius: 14px;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-today {
+  border: 2px solid color-mix(in srgb, var(--interactive-accent) 85%, #2b124c) !important;
+  background: color-mix(in srgb, var(--interactive-accent) 3.5%, var(--background-primary)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 22%, transparent),
+    0 6px 18px color-mix(in srgb, var(--interactive-accent) 13%, transparent) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-header {
+  min-height: 58px !important;
+  padding: 10px 11px !important;
+  gap: 6px;
+  border: 0 !important;
+  border-bottom: 2px solid color-mix(in srgb, var(--interactive-accent) 22%, var(--background-modifier-border)) !important;
+  border-radius: 10px 10px 4px 4px !important;
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary)) !important;
+  box-shadow: none !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col:first-child .myday-week-col-header {
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary)) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-today .myday-week-col-header {
+  border-color: transparent !important;
+  border-bottom: 2px solid color-mix(in srgb, var(--interactive-accent) 70%, #2b124c) !important;
+  background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary)) !important;
+  box-shadow: none !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-day {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  color: var(--text-normal) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-num {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--text-normal) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-today :is(.myday-week-col-day,.myday-week-col-num,.myday-week-col-num-today) {
+  color: color-mix(in srgb, var(--interactive-accent) 88%, #220d3d) !important;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-count {
+  font-size: 12px !important;
+  font-weight: 600;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col-body {
+  padding: 12px 0 0 !important;
+}
+
+/* AI modal alignment & subtle tinted fields */
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) input.lrp-task-editor-title {
+  padding-inline: 0 !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) input.lrp-editor-path {
+  padding: 6px 10px !important;
+  background: color-mix(in srgb, var(--lrp-provider-color) 6%, var(--background-primary)) !important;
+  border-radius: 8px !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) :is(.lrp-note-display,textarea.lrp-editor-note) {
+  background: color-mix(in srgb, var(--lrp-provider-color) 5%, var(--background-primary)) !important;
+}
+
+/* Soft tonal pills for effort & status inside AI modal (keep assignee solid) */
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="effort"][data-prop-val="low"] > summary,
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="status"][data-prop-val="done"] > summary {
+  background: color-mix(in srgb, #2e9957 12%, var(--background-primary)) !important;
+  color: #1f6b3c !important;
+  border-color: color-mix(in srgb, #2e9957 32%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="effort"][data-prop-val="medium"] > summary,
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="status"][data-prop-val="running"] > summary {
+  background: color-mix(in srgb, #2e66c2 11%, var(--background-primary)) !important;
+  color: #1f4b94 !important;
+  border-color: color-mix(in srgb, #2e66c2 30%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="effort"][data-prop-val="high"] > summary {
+  background: color-mix(in srgb, #d94356 12%, var(--background-primary)) !important;
+  color: #9e2434 !important;
+  border-color: color-mix(in srgb, #d94356 32%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="status"][data-prop-val="review"] > summary {
+  background: color-mix(in srgb, #d4831a 13%, var(--background-primary)) !important;
+  color: #8a520a !important;
+  border-color: color-mix(in srgb, #d4831a 34%, var(--background-primary)) !important;
+}
+.lrp-task-editor:is([data-assignee="codex"],[data-assignee="antigravity"]) .lrp-prop[data-prop-key="status"][data-prop-val="queued"] > summary {
+  background: color-mix(in srgb, var(--lrp-provider-color) 13%, var(--background-primary)) !important;
+  color: var(--lrp-provider-ink) !important;
+  border-color: color-mix(in srgb, var(--lrp-provider-color) 32%, var(--background-primary)) !important;
+}
+
+
+/* Row-end deletion and a compact shared confirmation. */
+.lrp-dispatch-item button.lrp-dispatch-remove {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 26px;
+  width: 26px;
+  min-width: 26px;
+  height: 28px;
+  padding: 0;
+  margin-inline-start: auto;
+  align-self: center;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.lrp-dispatch-item button.lrp-dispatch-remove svg { width: 14px; height: 14px; }
+.lrp-dispatch-item button.lrp-dispatch-remove:is(:hover,:focus-visible) {
+  color: var(--text-error);
+  background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+}
+.modal.lrp-dispatch-delete-modal {
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 12px;
+}
+.lrp-dispatch-delete-modal .modal-title { margin-block: 2px 10px; font-size: 16px; }
+.lrp-dispatch-delete-modal .modal-content { padding: 0; }
+.lrp-dispatch-delete-name { margin: 0; overflow-wrap: anywhere; }
+.lrp-dispatch-delete-error { margin-block-start: 8px; }
+.lrp-dispatch-delete-error:empty { display: none; }
+.lrp-dispatch-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+.lrp-dispatch-delete-modal .lrp-dispatch-delete-actions button { min-height: 30px; height: auto; }

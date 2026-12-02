@@ -110,10 +110,16 @@ async function renderLrpPortfolio(view, active) {
   if(generation!==view.lrpAllGeneration)return;
   const container=view.containerEl;container.empty();
   const wrapper=container.createDiv('lrp-portfolio-wrapper');
-  renderPlannerHeader(wrapper,view.plugin,{active,hideAddTask:true,onProjectChange:()=>view.render()});
+  const headerSlot={actions:null};
+  renderPlannerHeader(wrapper,view.plugin,{
+    active,
+    hideAddTask:true,
+    onProjectChange:()=>view.render(),
+    buildExtraActions:active==='grid' ? actionsEl=>{ headerSlot.actions=actionsEl; } : undefined
+  });
   const content=wrapper.createDiv('lrp-portfolio-content');
   const portfolio=getLrpPortfolio(view.plugin);
-  if(active==='grid')renderLrpPortfolioTable(content,view,portfolio);
+  if(active==='grid')renderLrpPortfolioTable(content,view,portfolio,headerSlot.actions);
   else renderLrpPortfolioTimeline(content,view,portfolio);
 }
 function getLrpPortfolioRules(settings) {
@@ -236,13 +242,10 @@ class LrpReplanModal extends obsidian.Modal {
   }
   onClose(){this.contentEl.empty();}
 }
-function renderLrpPortfolioTable(container,view,portfolio) {
+function renderLrpPortfolioTable(container,view,portfolio,headerActions) {
   container.addClass?.('lrp-portfolio-grid-content');
-  const toolbar=container.createDiv('lrp-portfolio-toolbar');
-  const heading=toolbar.createDiv('lrp-portfolio-heading-controls');
-  heading.createEl('h3',{text:'全部项目 · 进度汇总'});
-  const search=toolbar.createEl('input',{cls:'lrp-portfolio-search',attr:{type:'search',placeholder:'搜索项目或任务…','aria-label':'搜索项目或任务'}});
-  const filters=heading.createDiv('lrp-portfolio-filters');
+  const host = headerActions || container.createDiv('lrp-portfolio-toolbar');
+  const filters=host.createDiv('lrp-portfolio-filters lrp-portfolio-header-filters');
   const categoryLabel=filters.createEl('label',{cls:'lrp-category-label'});
   categoryLabel.createSpan({text:'安排分类',cls:'lrp-visually-hidden'});
   const category=categoryLabel.createEl('select');
@@ -267,7 +270,7 @@ function renderLrpPortfolioTable(container,view,portfolio) {
   for(const title of ['项目','完成周','任务／阶段','周分组','持续时间','状态','子任务完成','完成进度','处理'])head.createEl('th',{text:title});
   const body=table.createEl('tbody');
   const renderRows=()=>{
-    body.empty();const query=search.value?.trim().toLocaleLowerCase() || '';
+    body.empty();
     const rules=getLrpPortfolioRules(view.plugin.settings);
     const records=portfolio.flatMap(({project,tasks})=>(tasks.length?tasks:[null]).map(task=>({project,tasks,task})));
     records.sort((a,b)=>compareLrpScheduledTasks(a.task || {},b.task || {}));
@@ -275,7 +278,6 @@ function renderLrpPortfolioTable(container,view,portfolio) {
     for(const {project,tasks,task} of records){
       const state=getLrpTaskCategory(task,tasks,rules);
       if(!matchesLrpTaskCategory(state,category.value))continue;
-      if(query && !`${project.name} ${task?.title || ''}`.toLocaleLowerCase().includes(query))continue;
       count++;
       const row=body.createEl('tr',{cls:state.done?'lrp-completed-row':''});row.style.setProperty('--lrp-project-color',project.calendarColor);
       const projectCell=row.createEl('td',{cls:'lrp-project-row-label'});
@@ -320,7 +322,7 @@ function renderLrpPortfolioTable(container,view,portfolio) {
   };
   overdue.onchange=saveRules;previous.onchange=saveRules;
   category.onchange=()=>{view.lrpPortfolioCategory=category.value;renderRows();};
-  search.oninput=renderRows;renderRows();
+  renderRows();
 }
 function getLrpTimelineRange(portfolio) {
   const dated=portfolio.filter(item=>item.start && item.end);

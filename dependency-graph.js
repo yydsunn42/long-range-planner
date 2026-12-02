@@ -74,13 +74,15 @@ function getLrpDependencyPath(source,target) {return getLrpDependencyConnection(
 DependencyGraphView.prototype.onOpen=async function(){
   this.closed=false;
   const container=this.containerEl;container.empty();container.addClass('planner-graph-wrapper','lrp-dependency-view');
-  renderPlannerHeader(container,this.plugin,{active:'graph',onProjectChange:()=>this.onLrpProjectScopeChange()});
-  const toolbar=container.createDiv('lrp-dependency-toolbar');
-  const heading=toolbar.createDiv();heading.createEl('h3',{text:'任务依赖'});
-  heading.createEl('p',{text:'沿箭头分行查看依赖 · 点击任务查看详情，拖动卡片调整位置'});
-  const actions=toolbar.createDiv('lrp-dependency-actions');
-  actions.createEl('button',{text:'刷新'}).onclick=()=>this.refresh();
-  actions.createEl('button',{text:'重排节点'}).onclick=()=>this.resetLayout();
+  renderPlannerHeader(container,this.plugin,{
+    active:'graph',
+    onProjectChange:()=>this.onLrpProjectScopeChange(),
+    buildContext:context=>{
+      const actions=context.createDiv('lrp-dependency-top-actions');
+      actions.createEl('button',{text:'刷新',attr:{type:'button'}}).onclick=()=>this.refresh();
+      actions.createEl('button',{text:'重排节点',attr:{type:'button'}}).onclick=()=>this.resetLayout();
+    }
+  });
   this.lrpDependencyRecords=[];
   this.projectFinder=this.plugin.settings.showAllProjects ? createLrpProjectFinder(container,this,this.lrpDependencyRecords,'lrpDependency',{onDeleted:()=>this.refresh()}) : null;
   this.graphContent=this.projectFinder ? this.projectFinder.content : container.createDiv('lrp-dependency-content');

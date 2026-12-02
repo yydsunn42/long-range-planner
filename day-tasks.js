@@ -2,14 +2,28 @@ function getLrpDayEntries(plugin,date) {
   return getVisibleLrpProjects(plugin.settings).flatMap(project=>getLrpCalendarTasks(plugin.taskStore.getAllForProject(project.id) || []).filter(task=>task.dueDate===date).map(task=>({project,task}))).sort((a,b)=>Number(Boolean(a.task.completed))-Number(Boolean(b.task.completed)) || Number(isUrgentPriority(b.task.priority))-Number(isUrgentPriority(a.task.priority)));
 }
 class LrpDayTasksModal extends obsidian.Modal {
-  constructor(plugin,date){super(plugin.app);this.plugin=plugin;this.date=date;}
+  constructor(plugin,date,calendar){super(plugin.app);this.plugin=plugin;this.date=date;this.calendar=calendar;}
   onOpen(){
     this.modalEl.addClass('lrp-day-tasks-modal');
     this.render();this.unsubscribe=this.plugin.taskStore.subscribe(()=>this.render());
+    this.unsubscribeDispatch=this.plugin.lrpDispatch?.subscribe(()=>this.render());
   }
   render(){
     const previousScroll=this.contentEl.querySelector('.lrp-day-task-list')?.scrollTop || 0;
     this.contentEl.empty();
+    const calendar=this.calendar;
+    if(calendar){
+      this.contentEl.addClass('planner-myday-wrapper','lrp-day-calendar-content');
+      const heading=this.contentEl.createDiv('lrp-flow-day-head');
+      heading.createEl('h3',{text:`${this.date} · 当天安排`});
+      const list=this.contentEl.createDiv('lrp-day-task-list');
+      renderLrpCalendarDispatch(calendar,list,this.date,heading);
+      for(const item of sortTasks(calendar.applyFilters(calendar.getTasksForDate(this.date)))){
+        calendar.renderWeekCard(list,item);
+      }
+      list.scrollTop=previousScroll;
+      return;
+    }
     const items=getLrpDayEntries(this.plugin,this.date);
     this.contentEl.createEl('h3',{text:`${this.date} · 当天安排`});
     this.contentEl.createEl('p',{text:`共 ${items.length} 项 · ${formatLrpWeek(this.date)}`,cls:'lrp-day-count'});
@@ -39,5 +53,5 @@ class LrpDayTasksModal extends obsidian.Modal {
     }
     list.scrollTop=previousScroll;
   }
-  onClose(){this.plugin.lrpClosePreview?.();this.unsubscribe?.();this.contentEl.empty();}
+  onClose(){this.plugin.lrpClosePreview?.();this.unsubscribe?.();this.unsubscribeDispatch?.();this.contentEl.empty();}
 }

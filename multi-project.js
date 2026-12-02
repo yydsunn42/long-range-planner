@@ -207,15 +207,34 @@ async function renderLrpAllProjects(view, ViewClass, active) {
     const section = list.createEl('section', {cls:'lrp-all-project-section',attr:{'data-project-id':project.id}});
     section.style.setProperty('--lrp-project-color', project.calendarColor);
     const record={project,section,child:null};records.push(record);finder.refresh();
-    const heading=section.createEl('h3', {text:project.name, cls:'lrp-all-project-heading',attr:{tabindex:'0',role:'button',title:'双击展开此项目（或按回车键）'}});
+    const heading=section.createEl('h3', {cls:'lrp-all-project-heading',attr:{tabindex:'0',role:'button',title:'双击展开此项目（或按回车键）'}});
+    heading.createSpan({text:project.name,cls:'lrp-all-project-title'});
+    const projectTags = getLrpProjectTags(view.plugin.settings, project.id);
+    if (projectTags.length) {
+      const tagBox = heading.createSpan({cls:'lrp-project-summary-tags lrp-all-project-tags'});
+      for (const tag of projectTags) {
+        const chip = tagBox.createEl('button',{text:tag.name,cls:'lrp-project-summary-tag',attr:{type:'button',title:'编辑项目标签'}});
+        chip.style.setProperty('--lrp-tag-color',tag.color);
+        chip.style.backgroundColor=tag.color;
+        chip.style.backgroundImage='none';
+        chip.style.color='#000';
+        chip.style.border='none';
+        chip.style.boxShadow='none';
+        chip.onclick = (event) => {event.preventDefault();event.stopPropagation();new LrpProjectTagModal(view.plugin,project,tag,()=>view.render()).open();};
+      }
+    }
     const openProject=async()=>{
       try{await openLrpProjectFromHeading(view,project.id);}
       catch(error){new obsidian.Notice('打开项目失败，请重试');console.error(error);}
     };
     heading.ondblclick=event=>{event.preventDefault();event.stopPropagation();void openProject();};
     heading.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();void openProject();}};
-    addLrpProjectEditButton(heading,view.plugin,project,()=>view.render());
-    renderLrpProjectOverview(section,view.plugin,project,()=>view.render());
+    const rightGroup = heading.createDiv('lrp-all-project-heading-actions');
+    const weekCount = (project.buckets || []).length;
+    if (weekCount > 0) {
+      rightGroup.createSpan({text:`共 ${weekCount} 周`,cls:'lrp-all-project-week-count'});
+    }
+    addLrpProjectEditButton(rightGroup,view.plugin,project,()=>view.render());
     const host = section.createDiv('lrp-all-project-view');
     const scope = createLrpProjectScope(view.plugin, project.id);
     scope.lrpBoardVisibleWeeks=2;

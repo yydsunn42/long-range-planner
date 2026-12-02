@@ -105,14 +105,22 @@ function addLrpProjectEditButton(parent, plugin, project, onSaved) {
     button.ondblclick = event => event.stopPropagation();
     return button;
 }
+function formatLrpCompactDuration(duration) {
+    return [['years','年'],['months','月'],['days','天']].filter(([key]) => Number(duration?.[key]) > 0).map(([key,unit]) => `${duration[key]}${unit}`).join('') || '';
+}
 function renderLrpProjectOverview(parent, plugin, project, onSaved) {
     const panel = parent.createEl('details',{cls:'lrp-project-overview'});
     panel.style.setProperty('--lrp-project-color',project.calendarColor || '#9874b5');
     const duration = formatLrpProjectDuration(project.estimatedDuration);
+    const compactDuration = formatLrpCompactDuration(project.estimatedDuration);
     const filled = LRP_PROJECT_OVERVIEW_FIELDS.some(([key]) => getLrpProjectBriefText(project,key)) || duration !== '未设置';
     panel.open = false;
     const summary = panel.createEl('summary');
     summary.createSpan({text:filled?'项目概括':'项目概括 · 添加简介与目标、规划'});
+    if (compactDuration) {
+        const durationBox = summary.createSpan({cls:'lrp-project-overview-duration',attr:{title:`预计所需时间：${duration}`}});
+        durationBox.createSpan({text:`⏱ ${compactDuration}`,cls:'lrp-project-overview-duration-value'});
+    }
     const tagBox = summary.createSpan({cls:'lrp-project-summary-tags'});
     const projectTags = getLrpProjectTags(plugin.settings, project.id);
     if (projectTags.length) {
@@ -131,9 +139,6 @@ function renderLrpProjectOverview(parent, plugin, project, onSaved) {
         const addTag = tagBox.createEl('button',{text:'新建标签',cls:'lrp-project-summary-tag-add',attr:{type:'button',title:'为本项目新建标签'}});
         addTag.onclick = (event) => {event.preventDefault();event.stopPropagation();new LrpProjectTagModal(plugin,project,null,onSaved).open();};
     }
-    const durationBox = summary.createSpan({cls:'lrp-project-overview-duration'});
-    durationBox.createSpan({text:'预计所需时间',cls:'lrp-project-overview-duration-label'});
-    durationBox.createSpan({text:duration,cls:'lrp-project-overview-duration-value'});
     const grid = panel.createDiv('lrp-project-overview-content');
     // Left column stacks 简介与目标 and 实现思路; 阶段规划 fills the right column beside both.
     for (const [key,title,hint] of [LRP_PROJECT_OVERVIEW_FIELDS[0],LRP_PROJECT_OVERVIEW_FIELDS[1]]) {

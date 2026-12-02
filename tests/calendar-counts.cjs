@@ -1,13 +1,22 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(__dirname+'/../main.js','utf8'),Base=class{};
-const context={require:()=>new Proxy({},{get:()=>Base}),module:{exports:{}},console};
-vm.runInNewContext(source+'\nthis.Calendar=MyDayView;this.getEntries=getLrpCalendarTasks;',context);
+const context={require:()=>new Proxy({setIcon(){}},{get:(target,key)=>target[key] || Base}),module:{exports:{}},console};
+vm.runInNewContext(source+'\nthis.Calendar=MyDayView;this.getEntries=getLrpCalendarTasks;this.weekText=formatLrpWeek;this.weekCode=lrpWeekCode;',context);
 class Node {
-  constructor(cls='',opts={}){this.cls=cls;this.text=opts.text || '';this.attr=opts.attr || {};this.children=[];this.style={setProperty(){}};}
+  constructor(cls='',opts={}){this.cls=cls;this.text=opts.text || '';this.attr=opts.attr || {};this.children=[];this.ownerDocument={defaultView:{getComputedStyle:()=>({display:"block"})}};this.style={setProperty(){}};}
   createEl(_tag,opts={}){const child=new Node(opts.cls || '',opts);this.children.push(child);return child;}
   createDiv(opts={}){return this.createEl('div',typeof opts==='string'?{cls:opts}:opts);}
   createSpan(opts){return this.createEl('span',opts);}
+  empty(){this.children=[];}
+  appendChild(child){
+    const current=this.children.indexOf(child);
+    if(current>=0)this.children.splice(current,1);
+    this.children.push(child);
+    return child;
+  }
+  setAttribute(key,value){this.attr[key]=value;}
   addClass(cls){this.cls+=' '+cls;}
+  appendText(text){this.text+=text;}
   all(){return [this,...this.children.flatMap(child=>child.all())];}
 }
 const date='2026-11-28';
@@ -24,25 +33,39 @@ const plugin={settings:{activeProjectId:'p1',showAllProjects:true,projects:[{id:
 const view=new context.Calendar({},plugin);view.weekAnchor=new Date(2026,10,28);view.monthAnchor=new Date(2026,10,1);
 view.restoreScroll=()=>{};view.attachLrpCalendarDropTarget=()=>{};
 view.renderWeekCard=(node,item)=>node.createDiv({cls:'test-card',text:item.task.title});
-view.renderMonthTask=view.renderWeekCard;
+view.monthSelection=date;
 const rows=()=>view.getTasksForDate(date);
 function rendered(mode){
   const root=new Node();view[mode==='week'?'renderWeekContent':'renderMonthContent'](root,1);
-  const cls=mode==='week'?'myday-week-col-count':'lrp-month-task-count';
-  return {counts:root.all().filter(node=>node.cls.split(' ').includes(cls)),cards:root.all().filter(node=>node.cls==='test-card')};
+  const cls=mode==='week'?'myday-week-col-count':'lrp-month-star-day';
+  const counts=root.all().filter(node=>node.cls.split(' ').includes(cls));
+  const cards=root.all().filter(node=>node.cls==='test-card');
+  return {counts,cards,root};
+}
+function hasCount(result,completed,total){
+  return result.counts.some(node=>node.attr['aria-label'].includes(`${total}项任务，已完成${completed}个`));
 }
 assert.equal(view.getDayCompletionSummary(rows()).text,'3/5 项');
 for(const mode of ['week','month']){
   const result=rendered(mode);
-  assert.ok(result.counts.some(node=>node.text==='3/5 项'));
-  assert.ok(result.counts.some(node=>node.text==='0/0 项'));
+  assert.ok(hasCount(result,3,5));
+  assert.ok(hasCount(result,0,0));
   assert.equal(result.cards.length,5);
-  assert.match(result.counts.find(node=>node.text==='3/5 项').attr['aria-label'],/5项任务，已完成3个/);
 }
-console.log('PASS: week and month render 3/5 completed, 0/0 empty days, accessible descriptions and all five cards');
+const month = rendered('month');
+const day = month.counts.find(node=>node.attr['aria-label'].startsWith(date));
+assert.equal(day.all().filter(node=>node.cls.includes('lrp-month-star-dot') && !node.cls.includes('lrp-month-star-dots')).length,5);
+assert.equal(day.all().filter(node=>node.cls.includes('is-done')).length,3);
+assert.equal(day.all().filter(node=>node.cls==='test-card').length,0);
+assert.ok(month.root.all().some(node=>node.cls==='lrp-month-week-link'));
+month.counts.find(node=>node.attr['aria-label'].startsWith('2026-11-29')).onclick();
+assert.equal(view.monthSelection,'2026-11-29');
+assert.ok(month.root.all().some(node=>node.text==='这天暂无安排'));
+view.monthSelection=date;
+console.log('PASS: week and month retain accessible counts; month cells render one dot per task and update the selected day panel');
 view.currentFilters.showCompleted=false;
 for(const mode of ['week','month']){
-  const result=rendered(mode);assert.ok(result.counts.some(node=>node.text==='3/5 项'));assert.equal(result.cards.length,2);
+  const result=rendered(mode);assert.ok(hasCount(result,3,5));assert.equal(result.cards.length,2);
 }
 console.log('PASS: hiding completed cards retains the true 3/5 daily progress in both views');
 view.currentFilters.priority='High';assert.equal(view.getDayCompletionSummary(rows()).text,'2/3 项');
@@ -55,9 +78,9 @@ tasks.p2.push({id:'parent',title:'父任务'},{id:'leaf',title:'独立子任务'
 assert.equal(view.getDayCompletionSummary(rows()).text,'4/7 项');
 console.log('PASS: abandoned items do not count as completed; independent parentId leaves use the same completion state');
 tasks.p1[0].subtasks[2].completed=true;
-for(const mode of ['week','month'])assert.ok(rendered(mode).counts.some(node=>node.text==='5/7 项'));
+for(const mode of ['week','month'])assert.ok(hasCount(rendered(mode),5,7));
 tasks.p1[0].subtasks[0].completed=false;
-for(const mode of ['week','month'])assert.ok(rendered(mode).counts.some(node=>node.text==='4/7 项'));
+for(const mode of ['week','month'])assert.ok(hasCount(rendered(mode),4,7));
 console.log('PASS: completion and reopening immediately update both real render paths without modifying task data');
 
 const standalone={id:'standalone',title:'没有子任务的大任务',dueDate:date,completed:false,status:'Not Started'};
@@ -65,7 +88,7 @@ tasks.p2.push(standalone);
 assert.equal(view.getDayCompletionSummary(rows()).text,'4/8 项');
 view.currentFilters.showCompleted=true;
 for(const mode of ['week','month']){
-  const result=rendered(mode);assert.ok(result.cards.some(node=>node.text===standalone.title));assert.ok(result.counts.some(node=>node.text==='4/8 项'));
+  const result=rendered(mode);assert.ok(result.cards.some(node=>node.text===standalone.title));assert.ok(hasCount(result,4,8));
 }
 standalone.completed=true;standalone.status='Completed';
 assert.equal(view.getDayCompletionSummary(rows()).text,'5/8 项');
@@ -81,3 +104,18 @@ assert.equal(entries.find(item=>item.id==='start-only').dueDate,date);
 assert.equal(entries.find(item=>item.id==='start-only')._lrpRealDueDate,null);
 assert.equal(JSON.stringify(family),before);
 console.log('PASS: start-only/empty-subtask roots included, undated tasks and all parents excluded, dates remain unchanged');
+
+const navigation=new context.Calendar({},plugin);navigation.viewMode='week';navigation.weekAnchor=new Date(2027,0,11,12);
+let renders=0;navigation.render=()=>{renders++;};
+function toolbar(){const root=new Node();navigation.renderToolbar(root);return root.all();}
+let controls=toolbar();assert.ok(!controls.some(node=>node.cls==='lrp-calendar-viewing-week'));
+controls.filter(node=>node.cls==='myday-week-nav-btn')[0].onclick();
+controls=toolbar();assert.equal(context.weekText(navigation.weekAnchor),'2027年第1周');
+controls.filter(node=>node.cls==='myday-week-nav-btn')[1].onclick();assert.equal(context.weekText(navigation.weekAnchor),'2027年第2周');
+navigation.weekAnchor=new Date(2027,0,1,12);assert.equal(context.weekCode(navigation.weekAnchor),'W53');
+navigation.savedScrollTop=300;navigation.savedScrollLeft=100;
+toolbar().find(node=>node.text==='回到本周').onclick();
+assert.equal(context.weekText(navigation.weekAnchor),context.weekText(new Date()));
+assert.equal(navigation.savedScrollTop,null);assert.equal(navigation.savedScrollLeft,null);assert.equal(renders,3);
+navigation.viewMode='month';assert.ok(!toolbar().some(node=>node.cls==='lrp-calendar-viewing-week'));
+console.log('PASS: trimmed toolbar and previous/next week, ISO cross-year week, return-to-current-week button and month mode isolation');
