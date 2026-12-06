@@ -180,7 +180,9 @@ class LrpDispatchStore {
 }
 
 function lrpDispatchButton(parent, text, title, action, cls = "") {
-    const button = parent.createEl("button", {text, cls, attr:{type:"button", title, "aria-label":title}});
+    const attrs = {type:"button"};
+    if (title && !cls.includes("lrp-dispatch-title")) attrs.title = title;
+    const button = parent.createEl("button", {text, cls, attr: attrs});
     button.onclick = action;
     return button;
 }
@@ -774,7 +776,7 @@ class LrpDispatchView extends obsidian.ItemView {
             return input;
         };
         daysScroll = main.createDiv({cls:"lrp-dispatch-scroll lrp-dispatch-days-scroll",
-            attr:{tabindex:"0","aria-label":"排期日期，可横向滚动"}});
+            attr:{tabindex:"0"}});
         week = daysScroll.createDiv("lrp-dispatch-week");
         daysScroll.addEventListener("wheel",event=>{
             if (event.ctrlKey) return;

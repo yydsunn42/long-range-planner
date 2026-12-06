@@ -15,8 +15,9 @@ function renderLrpPredecessorLinks(container,plugin,task,tasks) {
 }
 function getLrpCalendarTasks(tasks) {
   const result=[];
+  const parentIds=new Set(tasks.map(task=>task.parentId));
   for(const task of tasks){
-    const hasChildren=tasks.some(child=>child.parentId===task.id);
+    const hasChildren=parentIds.has(task.id);
     const embedded=(task.subtasks || []).filter(sub=>sub.dueDate || sub.startDate);
     if(!hasChildren && !(task.subtasks || []).length && (task.dueDate || task.startDate))result.push({...task,_lrpRealDueDate:task.dueDate || null,dueDate:task.dueDate || task.startDate});
     for(const sub of embedded)result.push({...sub,_lrpRealDueDate:sub.dueDate || null,planningDisposition:task.planningDisposition==='abandoned'?'abandoned':sub.planningDisposition,id:`${task.id}::${sub.id}`,dueDate:sub.dueDate || sub.startDate,status:sub.completed?'Completed':'Not Started',priority:sub.priority || 'Medium',tags:sub.tags || [],_lrpOwnerId:task.id,_lrpSubId:sub.id});

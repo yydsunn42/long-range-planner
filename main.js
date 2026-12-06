@@ -4337,18 +4337,6 @@ class BoardView extends obsidian.ItemView {
             }
         }
         renderLrpBoardScore(footer.createDiv('lrp-task-score-slot'),this.plugin,task);
-        // Dependencies indicator
-        if (task.dependencies && task.dependencies.length > 0) {
-            const depsIcon = footer.createDiv("planner-board-card-icon");
-            obsidian.setIcon(depsIcon, "link");
-            depsIcon.title = `${task.dependencies.length} dependencies`;
-        }
-        // Links/attachments indicator
-        if (task.links && task.links.length > 0) {
-            const linksIcon = footer.createDiv("planner-board-card-icon");
-            obsidian.setIcon(linksIcon, "paperclip");
-            linksIcon.title = `${task.links.length} links`;
-        }
     }
     showCardMenu(task, evt) {
         const anchor = evt.currentTarget;
@@ -8877,11 +8865,44 @@ class MyDayView extends obsidian.ItemView {
     async onOpen() {
         await this.taskStore.ensureLoaded();
         this.viewMode = this.plugin.settings.myDayDefaultView === "month" ? "month" : "week";
-        this.unsubscribe = this.taskStore.subscribe(() => this.render());
-        this.unsubscribeDispatch = this.plugin.lrpDispatch?.subscribe(() => this.render());
+        this.weekAnchor = new Date();
+        this.monthAnchor = new Date();
+        this.monthSelection = getTodayDate$1();
+        this.flowMonth = new Date();
+        this.flowJump = getTodayDate$1();
+        this.weekRecenter = true;
+        this.savedScrollTop = 0;
+        this.savedScrollLeft = null;
+        this.unsubscribe = this.taskStore.subscribe(() => this.refreshCalendarData());
+        this.unsubscribeDispatch = this.plugin.lrpDispatch?.subscribe(() => this.refreshCalendarData());
+        this.render();
+    }
+    focusCurrentWeek() {
+        if (this.viewMode !== "week") return;
+        this.weekAnchor = new Date();
+        this.weekRecenter = true;
+        this.savedScrollTop = 0;
+        this.savedScrollLeft = null;
+        this.render();
+    }
+    refreshCalendarData() {
+        const active = this.containerEl.ownerDocument?.activeElement;
+        if (this.viewMode === "week" && this.containerEl.contains(active) &&
+            active?.matches(".lrp-calendar-dispatch input[type=text]")) {
+            if (this.weekEditingInput === active) return;
+            this.weekEditingInput = active;
+            active.addEventListener("blur", () => queueMicrotask(() => {
+                if (this.weekEditingInput !== active) return;
+                this.weekEditingInput = null;
+                this.refreshCalendarData();
+            }), { once: true });
+            return;
+        }
         this.render();
     }
     async onClose() {
+        clearTimeout(this.weekStripTimer);
+        this.weekEditingInput = null;
         this.unsubscribeDispatch?.();
         void this.flowEditor?.flush();
         this.flowEditor=null;
@@ -8933,6 +8954,21 @@ class MyDayView extends obsidian.ItemView {
                         projectId: project.id,
                         projectName: project.name,
                     });
+                }
+            }
+        }
+        return map;
+    }
+    getDateRangeTaskMap(dates) {
+        const dateSet = new Set(dates.map(toDateStr));
+        const map = new Map();
+        for (const ds of dateSet) map.set(ds, []);
+        const projects = getVisibleLrpProjects(this.plugin.settings);
+        for (const project of projects) {
+            const tasks = this.taskStore.getAllForProject(project.id) || [];
+            for (const task of getLrpCalendarTasks(tasks)) {
+                if (task.dueDate && dateSet.has(task.dueDate)) {
+                    map.get(task.dueDate).push({ task, projectId: project.id, projectName: project.name });
                 }
             }
         }
@@ -9015,6 +9051,8 @@ class MyDayView extends obsidian.ItemView {
     render() {
         if (this.flowDragged) {this.flowDeferredRender=true;return;}
         this.flowDeferredRender=false;
+        clearTimeout(this.weekStripTimer);
+        this.weekEditingInput = null;
         const container = this.containerEl;
         const thisRender = ++this.renderVersion;
         if (this.viewMode==="flow") {
@@ -9075,31 +9113,29 @@ class MyDayView extends obsidian.ItemView {
             buildMyDayMenu: (popover, closePopover) => {
                 const modes = [
                     ["week", lrpText("Week"), () => {
-                        if (this.viewMode !== "week") {
-                            this.viewMode = "week";
-                            this.weekAnchor = new Date();
-                            this.savedScrollTop = this.savedScrollLeft = 0;
-                            this.render();
-                        }
+                        this.viewMode = "week";
+                        this.weekAnchor = new Date();
+                        this.weekRecenter = true;
+                        this.savedScrollTop = 0;
+                        this.savedScrollLeft = null;
+                        this.render();
                     }],
                     ["month", lrpText("Month"), () => {
-                        if (this.viewMode !== "month") {
-                            this.viewMode = "month";
-                            this.monthAnchor = new Date();
-                            this.monthSelection = getTodayDate$1();
-                            this.savedScrollTop = this.savedScrollLeft = 0;
-                            this.render();
-                        }
+                        this.viewMode = "month";
+                        this.monthAnchor = new Date();
+                        this.monthSelection = getTodayDate$1();
+                        this.savedScrollTop = 0;
+                        this.savedScrollLeft = null;
+                        this.render();
                     }],
                     ["flow", "清单流", () => {
-                        if (this.viewMode !== "flow") {
-                            this.viewMode = "flow";
-                            this.weekAnchor = new Date();
-                            this.flowMonth = new Date();
-                            this.flowJump = getTodayDate$1();
-                            this.savedScrollTop = this.savedScrollLeft = 0;
-                            this.render();
-                        }
+                        this.viewMode = "flow";
+                        this.weekAnchor = new Date();
+                        this.flowMonth = new Date();
+                        this.flowJump = getTodayDate$1();
+                        this.savedScrollTop = 0;
+                        this.savedScrollLeft = null;
+                        this.render();
                     }],
                 ];
                 for (const [mode, label, onSelect] of modes) {
@@ -9111,10 +9147,6 @@ class MyDayView extends obsidian.ItemView {
                     btn.onclick = (event) => {
                         event.stopPropagation();
                         closePopover();
-                        if (this.viewMode === mode) {
-                            wrapper.querySelector(".lrp-calendar-mode-trigger")?.focus();
-                            return;
-                        }
                         onSelect();
                         this.containerEl.querySelector(".lrp-calendar-mode-trigger")?.focus({preventScroll:true});
                     };
@@ -9125,15 +9157,7 @@ class MyDayView extends obsidian.ItemView {
                     const weekNav = actionsEl.createDiv("myday-week-nav lrp-header-week-nav");
                     const prevBtn = weekNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Previous week") });
                     obsidian.setIcon(prevBtn, "chevron-left");
-                    prevBtn.onclick = () => {
-                        this.weekAnchor.setDate(this.weekAnchor.getDate() - 7);
-                        if (this.viewMode==="flow") {
-                            this.flowMonth = new Date(this.weekAnchor);
-                            this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
-                        }
-                        this.savedScrollTop = this.savedScrollLeft = 0;
-                        this.render();
-                    };
+                    prevBtn.onclick = () => this.shiftDisplayedWeek(-1);
                     if (this.viewMode === "week") {
                         const viewedWeek = getLrpWeekInfo(this.weekAnchor);
                         const currentWeek = getLrpWeekInfo(new Date());
@@ -9147,24 +9171,18 @@ class MyDayView extends obsidian.ItemView {
                     const todayNavBtn = weekNav.createEl("button", { cls: "myday-week-nav-today", text: "回到本周", attr:{title:`回到今天所在周：${formatLrpWeek(new Date())}`,'aria-label':'回到本周'} });
                     todayNavBtn.onclick = () => {
                         this.weekAnchor = new Date();
+                        this.weekRecenter = true;
                         if (this.viewMode==="flow") {
                             this.flowMonth = new Date();
                             this.flowJump = getTodayDate$1();
                         }
-                        this.savedScrollTop = this.savedScrollLeft = 0;
+                        this.savedScrollTop = 0;
+                        this.savedScrollLeft = null;
                         this.render();
                     };
                     const nextBtn = weekNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Next week") });
                     obsidian.setIcon(nextBtn, "chevron-right");
-                    nextBtn.onclick = () => {
-                        this.weekAnchor.setDate(this.weekAnchor.getDate() + 7);
-                        if (this.viewMode==="flow") {
-                            this.flowMonth = new Date(this.weekAnchor);
-                            this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
-                        }
-                        this.savedScrollTop = this.savedScrollLeft = 0;
-                        this.render();
-                    };
+                    nextBtn.onclick = () => this.shiftDisplayedWeek(1);
                 } else {
                     const monthNav = actionsEl.createDiv("myday-week-nav lrp-header-week-nav");
                     const prevBtn = monthNav.createEl("button", { cls: "myday-week-nav-btn", title: lrpText("Previous month") });
@@ -9261,13 +9279,12 @@ class MyDayView extends obsidian.ItemView {
             cls: `myday-mode-btn${this.viewMode === "week" ? " myday-mode-btn-active" : ""}`,
         });
         weekBtn.onclick = () => {
-            if (this.viewMode !== "week") {
-                this.viewMode = "week";
-                this.weekAnchor = new Date();
-                this.savedScrollTop = null;
-                this.savedScrollLeft = null;
-                this.render();
-            }
+            this.viewMode = "week";
+            this.weekAnchor = new Date();
+            this.weekRecenter = true;
+            this.savedScrollTop = 0;
+            this.savedScrollLeft = null;
+            this.render();
         };
         const monthBtn = modeToggle.createEl("button", {
             text: lrpText("Month"),
@@ -9373,28 +9390,71 @@ class MyDayView extends obsidian.ItemView {
         }
     }
     // ===========================================================================
-    // WEEK content (Monday through Sunday)
+    // WEEK content (continuous multi-week horizontal strip with native inertia)
     // ===========================================================================
+    shiftDisplayedWeek(direction) {
+        if (this.viewMode === "week") {
+            const scroll = this.containerEl?.querySelector(".myday-week-scroll");
+            const cols = scroll?.querySelector(".myday-week-columns")?.children;
+            if (scroll && cols && cols.length > 1) {
+                const step = cols[1].offsetLeft - cols[0].offsetLeft;
+                if (step > 0) {
+                    scroll.scrollBy({ left: direction * 7 * step, behavior: "smooth" });
+                    return;
+                }
+            }
+        }
+        this.weekAnchor = lrpShiftDate(this.weekAnchor, direction * 7);
+        this.weekRecenter = true;
+        if (this.viewMode === "flow") {
+            this.flowMonth = new Date(this.weekAnchor);
+            this.flowJump = toDateStr(getWeekDates(this.weekAnchor)[0]);
+        }
+        this.savedScrollTop = 0;
+        this.savedScrollLeft = null;
+        this.render();
+    }
+    updateViewedWeekBadge(date) {
+        const badge = this.containerEl?.querySelector(".lrp-viewed-week");
+        if (!badge) return;
+        const viewed = getLrpWeekInfo(date);
+        const current = getLrpWeekInfo(new Date());
+        if (!viewed) return;
+        badge.textContent = viewed.year === current.year
+            ? `查看第${viewed.week}周` : `查看 ${formatLrpWeek(date)}`;
+        badge.setAttribute("title", `正在查看 ${formatLrpWeek(date)}`);
+    }
     renderWeekContent(wrapper, thisRender) {
-        const weekDates = getWeekDates(this.weekAnchor);
-        const taskMap = this.getWeekTaskMap();
+        const shouldRecenter = this.weekRecenter || !this.weekRangeAnchor;
+        if (shouldRecenter) this.weekRangeAnchor = getWeekDates(this.weekAnchor)[0];
+        const bufferWeeks = 2;
+        const totalDays = (bufferWeeks * 2 + 1) * 7;
+        const startMonday = lrpShiftDate(this.weekRangeAnchor, -bufferWeeks * 7);
+        const dates = Array.from({ length: totalDays }, (_, idx) => lrpShiftDate(startMonday, idx));
+        const taskMap = this.getDateRangeTaskMap(dates);
+        const dispatchByDate = indexLrpCalendarDispatchEntries(this, dates.map(toDateStr));
         const todayStr = getTodayDate$1();
-        const weekDatesStr = weekDates.map(toDateStr);
         const scroll = wrapper.createDiv({
-            cls:"myday-week-scroll",
-            attr:{tabindex:"0",role:"region","aria-label":"本周安排，可横向查看七天"},
+            cls:"myday-week-scroll lrp-week-strip-scroll",
+            attr:{tabindex:"0",role:"region"},
         });
-        this.restoreScroll(scroll, thisRender);
-        const columnsContainer = scroll.createDiv("myday-week-columns");
-        for (let i = 0; i < 7; i++) {
-            const date = weekDates[i];
-            const dateStr = weekDatesStr[i];
+        scroll.addEventListener("wheel", event => {
+            if (!event.shiftKey || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+            event.preventDefault();
+            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientWidth : 1;
+            scroll.scrollLeft += event.deltaY * unit;
+        }, { passive: false });
+        const columnsContainer = scroll.createDiv("myday-week-columns lrp-week-strip-columns");
+        for (let i = 0; i < dates.length; i++) {
+            const date = dates[i];
+            const dateStr = toDateStr(date);
             const isToday = dateStr === todayStr;
+            const isMonday = date.getDay() === 1;
             const rawTasks = taskMap.get(dateStr) || [];
             const filtered = this.applyFilters(rawTasks);
             const column = columnsContainer.createEl("section", {
-                cls: `myday-week-col${isToday ? " myday-week-col-today" : ""}`,
-                attr: {"aria-label": `${dateStr} ${DAY_NAMES_SHORT[date.getDay()]}`},
+                cls: `myday-week-col${isToday ? " myday-week-col-today" : ""}${isMonday && i > 0 ? " is-week-start" : ""}`,
+                attr: {"data-date": dateStr},
             });
             this.attachLrpCalendarDropTarget(column, dateStr);
             // Column header
@@ -9416,7 +9476,7 @@ class MyDayView extends obsidian.ItemView {
             // Column body (task cards)
             const colBody = column.createDiv("myday-week-col-body");
             const doneSink = colBody.createDiv("lrp-completed-sink");
-            renderLrpCalendarDispatch(this,colBody,dateStr,colHeader,null,false,doneSink);
+            renderLrpCalendarDispatch(this,colBody,dateStr,colHeader,null,false,doneSink,dispatchByDate.get(dateStr));
             for (const item of sortTasks(filtered)) {
                 const isDone = getLrpTaskState(this.plugin, item.task).done;
                 this.renderWeekCard(isDone ? doneSink : colBody, item);
@@ -9424,6 +9484,60 @@ class MyDayView extends obsidian.ItemView {
             colBody.appendChild(doneSink);
             doneSink.hidden = doneSink.children.length === 0;
         }
+        const anchorIndex = bufferWeeks * 7;
+        this.weekRecenter = false;
+        const targetSavedLeft = this.savedScrollLeft;
+        const targetSavedTop = this.savedScrollTop;
+        this.savedScrollTop = null;
+        this.savedScrollLeft = null;
+        const cols = columnsContainer.children;
+        const getStep = () => (cols[dates.length - 1].offsetLeft - cols[0].offsetLeft) / (dates.length - 1);
+        let lastLeft;
+        const visibleDateAt = (left, step) => dates[Math.min(dates.length - 1, Math.floor(left / step + .005) + 3)];
+        const alignStrip = () => {
+            const step = getStep();
+            if (!step) return;
+            scroll.scrollLeft = shouldRecenter ? anchorIndex * step : (targetSavedLeft ?? anchorIndex * step);
+            if (targetSavedTop !== null) scroll.scrollTop = targetSavedTop;
+            lastLeft = scroll.scrollLeft;
+            this.updateViewedWeekBadge(shouldRecenter ? this.weekRangeAnchor : visibleDateAt(lastLeft, step));
+        };
+        alignStrip();
+        const retryAlignment = (remaining) => {
+            if (lastLeft !== undefined || !remaining) return;
+            scroll.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
+                if (this.renderVersion !== thisRender || !scroll.isConnected) return;
+                alignStrip();
+                retryAlignment(remaining - 1);
+            });
+        };
+        retryAlignment(12);
+        scroll.onscroll = () => {
+            const left = Math.max(0, scroll.scrollLeft);
+            if (lastLeft === undefined || lastLeft === left) return;
+            lastLeft = left;
+            const step = getStep();
+            if (!step) return;
+            const visibleDate = visibleDateAt(left, step);
+            this.weekAnchor = visibleDate;
+            this.updateViewedWeekBadge(visibleDate);
+            clearTimeout(this.weekStripTimer);
+            this.weekStripTimer = setTimeout(() => {
+                if (!scroll.isConnected || this.lrpDraggingEntry || this.flowDragged || this.weekEditingInput) return;
+                const doc = scroll.ownerDocument;
+                const active = doc.activeElement;
+                if ((active !== scroll && scroll.contains(active)) || doc.querySelector(".lrp-task-preview, .lrp-dispatch-popover")) return;
+                const right = scroll.scrollWidth - scroll.clientWidth - left;
+                if (Math.min(left, right) > step * 3) return;
+                const nextRange = getWeekDates(visibleDate)[0];
+                const shiftDays = Math.round((nextRange - this.weekRangeAnchor) / 86400000);
+                this.weekRangeAnchor = nextRange;
+                this.savedScrollTop = scroll.scrollTop;
+                this.savedScrollLeft = left - shiftDays * step;
+                this.render();
+                if (active === scroll) this.containerEl.querySelector(".myday-week-scroll")?.focus({preventScroll:true});
+            }, 180);
+        };
     }
     renderWeekCard(container, item, openInline, showMeta = false) {
         const { task, projectName, projectId } = item;
@@ -9463,7 +9577,6 @@ class MyDayView extends obsidian.ItemView {
         card.onclick = openDetail;
         titleSpan.setAttribute("role","button");
         titleSpan.setAttribute("tabindex","0");
-        titleSpan.setAttribute("aria-label",task.title);
         titleSpan.onkeydown = event => {
             if (!["Enter"," "].includes(event.key)) return;
             event.preventDefault();
@@ -11705,6 +11818,13 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
         this.registerView(VIEW_TYPE_GANTT, (leaf) => new GanttView(leaf, this));
         this.registerEvent(this.app.workspace.on('active-leaf-change',leaf=>{
             if(leaf?.view?.getViewType?.()===VIEW_TYPE_GANTT)void focusLrpTimelineCurrentWeek(leaf.view);
+            const view = leaf?.view;
+            if (!view || view.getViewType?.() === VIEW_TYPE_TASK_DETAIL) return;
+            const root = this.app.workspace.rootSplit;
+            if (root && leaf.getRoot && leaf.getRoot() !== root) return;
+            if (this.lrpLastMainView === view) return;
+            this.lrpLastMainView = view;
+            if (view.getViewType?.() === VIEW_TYPE_MY_DAY) view.focusCurrentWeek();
         }));
         // Register Dashboard View
         this.registerView(VIEW_TYPE_DASHBOARD, (leaf) => new DashboardView(leaf, this));
@@ -11833,6 +11953,8 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
         else {
             leaf = this.app.workspace.getMostRecentLeaf() ?? this.app.workspace.getLeaf(true);
         }
+        if (viewType === VIEW_TYPE_MY_DAY && this.lrpLastMainView === leaf.view &&
+            leaf.view?.getViewType?.() === VIEW_TYPE_MY_DAY) leaf.view.focusCurrentWeek();
         await leaf.setViewState({
             type: viewType,
             active: true,
@@ -12934,8 +13056,9 @@ function renderLrpPredecessorLinks(container,plugin,task,tasks) {
 }
 function getLrpCalendarTasks(tasks) {
   const result=[];
+  const parentIds=new Set(tasks.map(task=>task.parentId));
   for(const task of tasks){
-    const hasChildren=tasks.some(child=>child.parentId===task.id);
+    const hasChildren=parentIds.has(task.id);
     const embedded=(task.subtasks || []).filter(sub=>sub.dueDate || sub.startDate);
     if(!hasChildren && !(task.subtasks || []).length && (task.dueDate || task.startDate))result.push({...task,_lrpRealDueDate:task.dueDate || null,dueDate:task.dueDate || task.startDate});
     for(const sub of embedded)result.push({...sub,_lrpRealDueDate:sub.dueDate || null,planningDisposition:task.planningDisposition==='abandoned'?'abandoned':sub.planningDisposition,id:`${task.id}::${sub.id}`,dueDate:sub.dueDate || sub.startDate,status:sub.completed?'Completed':'Not Started',priority:sub.priority || 'Medium',tags:sub.tags || [],_lrpOwnerId:task.id,_lrpSubId:sub.id});
@@ -14451,6 +14574,8 @@ function installLrpViewState(ViewClass,method,kind) {
     if(!plugin)return render.apply(this,args);
     const scope=this.plugin.settings.showAllProjects?'all':this.plugin.settings.activeProjectId;
     const locateTimelineWeek=kind==='timeline' && Boolean(this.lrpTimelineLocateCurrent || this.lrpTimelineState?.scope!==scope);
+    const locateCalendarWeek=kind==='calendar' && this.viewMode==='week';
+    const locateCalendarFlow=kind==='calendar' && this.viewMode==='flow' && Boolean(this.flowJump);
     const page=kind==='detail'?this.task?.id || 'empty':kind==='calendar'?`${this.viewMode}:${(this.viewMode==='month'?this.monthAnchor:this.weekAnchor)?.toISOString?.().slice(0,10) || ''}`:'';
     const key=`${kind}:${this.plugin.lrpEmbeddedScope?'embedded:':''}${scope}:${page}`;
     const states=plugin.lrpViewExperienceStates || (plugin.lrpViewExperienceStates=new Map());
@@ -14465,7 +14590,16 @@ function installLrpViewState(ViewClass,method,kind) {
     const restore=()=>{
       if(container.isConnected===false)return;
       if(generation!==this.lrpExperienceGeneration || this.lrpExperienceScopeKey!==key)return;
-      const restored=locateTimelineWeek && state ? {...state,scroll:state.scroll.map(row=>row.key.startsWith('.lrp-time-scroll|')?{...row,left:this.lrpTimelineState?.scroll || 0}:row)} : state;
+      let restored=state;
+      if(locateTimelineWeek && restored){
+        restored={...restored,scroll:restored.scroll.map(row=>row.key.startsWith('.lrp-time-scroll|')?{...row,left:this.lrpTimelineState?.scroll || 0}:row)};
+      }
+      if(locateCalendarWeek && restored){
+        restored={...restored,scroll:restored.scroll.filter(row=>!row.key.startsWith('.myday-week-scroll|'))};
+      }
+      if(locateCalendarFlow && restored){
+        restored={...restored,scroll:restored.scroll.filter(row=>row.key!=='root' && !row.key.startsWith('.myday-month-scroll|'))};
+      }
       restoreLrpViewState(container,restored);
     };
     const finished=()=>{
@@ -14670,6 +14804,7 @@ class LrpAppleRemindersSync {
     this.state.calendarId=response.calendarId || this.state.calendarId;
     this.state.shortCalendarId=response.shortCalendarId || this.state.shortCalendarId;
     const sent=new Map(rows.map(row=>[row.key,row]));
+    let currentRows;
     let updatedCount=0,createdCount=0,issues=[];
     for(const result of response.rows || []) {
       const row=sent.get(result.key);if(!row)continue;
@@ -14678,13 +14813,16 @@ class LrpAppleRemindersSync {
       const nextTitle=typeof result.title==='string' && result.title.trim() ? result.title.trim() : row.title;
       const nextDate=typeof result.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : row.date;
       const nextTime=typeof result.time==='string' && /^\d{2}:\d{2}$/.test(result.time) ? result.time : null;
-      const latest=getLrpAppleReminderRows(this.plugin,this.state).find(item=>item.key===row.key);
+      currentRows ??= new Map(getLrpAppleReminderRows(this.plugin,this.state).map(item=>[item.key,item]));
+      const latest=currentRows.get(row.key);
       if(getLrpAppleRowFingerprint(latest)!==getLrpAppleRowFingerprint(row)) {
         this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
         this.again=true;continue;
       }
       const changed = row.completed!==result.completed || row.title!==nextTitle || row.date!==nextDate || (row.quickId && (row.time || null)!==nextTime);
       if(changed) {
+        // External edits can interleave with this write, so rebuild the lookup afterward.
+        currentRows = null;
         try {await this.applyRemoteUpdate(row,{completed:result.completed,title:nextTitle,date:nextDate,time:nextTime});updatedCount++;}
         catch(error) {issues.push(error.message);continue;}
       }
@@ -14987,7 +15125,9 @@ class LrpDispatchStore {
 }
 
 function lrpDispatchButton(parent, text, title, action, cls = "") {
-    const button = parent.createEl("button", {text, cls, attr:{type:"button", title, "aria-label":title}});
+    const attrs = {type:"button"};
+    if (title && !cls.includes("lrp-dispatch-title")) attrs.title = title;
+    const button = parent.createEl("button", {text, cls, attr: attrs});
     button.onclick = action;
     return button;
 }
@@ -15581,7 +15721,7 @@ class LrpDispatchView extends obsidian.ItemView {
             return input;
         };
         daysScroll = main.createDiv({cls:"lrp-dispatch-scroll lrp-dispatch-days-scroll",
-            attr:{tabindex:"0","aria-label":"排期日期，可横向滚动"}});
+            attr:{tabindex:"0"}});
         week = daysScroll.createDiv("lrp-dispatch-week");
         daysScroll.addEventListener("wheel",event=>{
             if (event.ctrlKey) return;
@@ -15712,19 +15852,30 @@ function renderLrpCalendarLabel(view, parent, item, titleClass) {
     return title;
 }
 
-function getLrpCalendarDispatchEntries(view,date,includeCompleted = false) {
+function indexLrpCalendarDispatchEntries(view, dates) {
+    const byDate = new Map();
     const store = view.plugin.lrpDispatch;
-    if (!store) return [];
+    if (!store) return byDate;
+    const allowedDates = new Set(dates);
     const search = view.currentFilters.search.trim().toLowerCase();
-    return ["quick","ai"].flatMap(kind=>store.rows[kind].flatMap(row=>{
-        const done = kind==="quick" ? Boolean(row.completed) : row.status==="done";
-        const matches = row.scheduledDate===date && (includeCompleted || view.currentFilters.showCompleted || !done)
-            && (!search || row.title.toLowerCase().includes(search));
-        return matches ? [{kind,row,done}] : [];
-    })).sort((a,b)=>Number(a.done)-Number(b.done));
+    for (const kind of ["quick", "ai"]) {
+        for (const row of store.rows[kind]) {
+            const date = row.scheduledDate;
+            if (!allowedDates.has(date) || (search && !row.title.toLowerCase().includes(search))) continue;
+            if (!byDate.has(date)) byDate.set(date, []);
+            const done = kind === "quick" ? Boolean(row.completed) : row.status === "done";
+            byDate.get(date).push({kind,row,done});
+        }
+    }
+    for (const rows of byDate.values()) rows.sort((a,b)=>Number(a.done)-Number(b.done));
+    return byDate;
 }
 
-function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag = false,completedSink = null) {
+function getVisibleLrpCalendarDispatchEntries(view, entries) {
+    return view.currentFilters.showCompleted ? entries : entries.filter(entry=>!entry.done);
+}
+
+function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag = false,completedSink = null,entries = []) {
     const store = view.plugin.lrpDispatch;
     if (!store) return;
     const drafts = view.calendarQuickDrafts ||= new Map();
@@ -15755,7 +15906,7 @@ function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag 
     };
     if (addHost) lrpDispatchButton(addHost,"+","为 " + date + " 新增轻待办",()=>openInput(true),"lrp-dispatch-add lrp-calendar-add");
     if (drafts.has(date)) openInput(false);
-    for (const {kind,row,done} of getLrpCalendarDispatchEntries(view,date)) {
+    for (const {kind,row,done} of getVisibleLrpCalendarDispatchEntries(view,entries)) {
         const host = (done && completedSink) ? completedSink : getSection();
         const line = renderLrpDispatchItem(host,view.plugin,kind,row,null,
             openDetail ? anchor=>openDetail(kind,row,anchor) : null);
@@ -15945,8 +16096,9 @@ function renderLrpFlow(view, wrapper, renderVersion) {
     const week = getWeekDates(view.weekAnchor);
     const firstShown = lrpShiftDate(week[0],-2);
     const days = Array.from({length:9},(_,index)=>lrpShiftDate(firstShown,index));
+    const dispatchByDate = indexLrpCalendarDispatchEntries(view, days.map(toDateStr));
     const records = wrapper.createDiv("lrp-calendar-flow");
-    const panel = view.flowPanel || records.createEl("aside",{cls:"lrp-flow-detail",attr:{"aria-label":"详情与编辑"}});
+    const panel = view.flowPanel || records.createEl("aside",{cls:"lrp-flow-detail"});
     const markSelected = () => {
         const selection = view.flowSelection;
         const key = selection && selection.kind + ":" + selection.id;
@@ -16021,7 +16173,7 @@ function renderLrpFlow(view, wrapper, renderVersion) {
         view.attachLrpCalendarDropTarget(section,key);
         bindLrpFlowDrop(view,section,key);
         const doneSink = section.createDiv("lrp-completed-sink");
-        renderLrpCalendarDispatch(view,section,key,heading,openDetail,true,doneSink);
+        renderLrpCalendarDispatch(view,section,key,heading,openDetail,true,doneSink,dispatchByDate.get(key));
         const items = map.get(key) || view.getTasksForDate(key);
         const tasks = section.createDiv("lrp-flow-project-items");
         const flowSorted = sortTasks(view.applyFilters(items));
@@ -16135,6 +16287,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
     const month = view.monthAnchor.getMonth();
     const today = getTodayDate$1();
     const map = view.getMonthTaskMap();
+    const dispatchByDate = indexLrpCalendarDispatchEntries(view, map.keys());
     const first = getWeekDates(new Date(year,month,1))[0];
     const last = getWeekDates(new Date(year,month+1,0))[6];
     const selected = view.monthSelection && map.has(view.monthSelection) ? view.monthSelection :
@@ -16154,7 +16307,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
         dayPanel.empty();
         const heading = dayPanel.createDiv("lrp-month-day-header");
         const dateValue = new Date(date + "T12:00:00");
-        const dispatchEntries = getLrpCalendarDispatchEntries(view,date,true);
+        const dispatchEntries = dispatchByDate.get(date) || [];
         const allProjects = view.applyFilters(map.get(date) || [], true);
         const totalCount = dispatchEntries.length + allProjects.length;
         const doneCount = dispatchEntries.filter(e=>e.done).length + allProjects.filter(item=>getLrpTaskState(view.plugin,item.task).done).length;
@@ -16187,12 +16340,12 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             };
         }
         const items = dayPanel.createDiv("lrp-month-day-items");
-        const visibleDispatch = getLrpCalendarDispatchEntries(view,date);
+        const visibleDispatch = getVisibleLrpCalendarDispatchEntries(view,dispatchEntries);
         const visibleProject = view.applyFilters(map.get(date) || []);
         const dispatchSlot = items.createDiv("lrp-month-dispatch-group");
         if (visibleDispatch.length) dispatchSlot.createDiv({text:"轻待办 · AI",cls:"lrp-month-section-label"});
         const dispatchListHost = dispatchSlot.createDiv("lrp-month-dispatch-list");
-        renderLrpCalendarDispatch(view,dispatchListHost,date,heading);
+        renderLrpCalendarDispatch(view,dispatchListHost,date,heading,null,false,null,dispatchEntries);
         if (visibleProject.length) {
             const projectWrap = items.createDiv("lrp-month-project-wrap");
             if (visibleDispatch.length) projectWrap.createDiv({text:"长期项目",cls:"lrp-month-section-label"});
@@ -16217,6 +16370,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             lrpDispatchButton(grid,lrpWeekCode(date),"打开 " + formatLrpWeek(date),()=>{
                 view.viewMode="week";
                 view.weekAnchor=new Date(date);
+                view.weekRecenter=true;
                 view.savedScrollTop=0;
                 view.savedScrollLeft=0;
                 view.render();
@@ -16238,7 +16392,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             }
             return {done:isDone,color,important};
         });
-        const other = getLrpCalendarDispatchEntries(view,key,true).map(({kind,row,done})=>({
+        const other = (dispatchByDate.get(key) || []).map(({kind,row,done})=>({
             done,color:{codex:"#2e66c2",antigravity:"#d4941a"}[kind==="ai" ? row.assignee : ""] || "#b4a3bf",
         }));
         const markers = [...project,...other];

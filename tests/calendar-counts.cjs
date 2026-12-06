@@ -1,10 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(__dirname+'/../main.js','utf8'),Base=class{};
-const context={require:()=>new Proxy({setIcon(){}},{get:(target,key)=>target[key] || Base}),module:{exports:{}},console};
+const context={require:()=>new Proxy({setIcon(){}},{get:(target,key)=>target[key] || Base}),module:{exports:{}},console,setTimeout,clearTimeout,queueMicrotask};
 vm.runInNewContext(source+'\nthis.Calendar=MyDayView;this.getEntries=getLrpCalendarTasks;this.weekText=formatLrpWeek;this.weekCode=lrpWeekCode;',context);
 class Node {
   constructor(cls='',opts={}){this.cls=cls;this.text=opts.text || '';this.attr=opts.attr || {};this.children=[];this.ownerDocument={defaultView:{getComputedStyle:()=>({display:"block"})}};this.style={setProperty(){}};}
-  createEl(_tag,opts={}){const child=new Node(opts.cls || '',opts);this.children.push(child);return child;}
+  createEl(_tag,opts={}){const child=new Node(opts.cls || '',opts);child.offsetLeft=this.children.length*200;this.children.push(child);return child;}
   createDiv(opts={}){return this.createEl('div',typeof opts==='string'?{cls:opts}:opts);}
   createSpan(opts){return this.createEl('span',opts);}
   empty(){this.children=[];}
@@ -15,6 +15,7 @@ class Node {
     return child;
   }
   setAttribute(key,value){this.attr[key]=value;}
+  addEventListener(type, listener){this[type]=listener;}
   addClass(cls){this.cls+=' '+cls;}
   appendText(text){this.text+=text;}
   all(){return [this,...this.children.flatMap(child=>child.all())];}
@@ -119,3 +120,51 @@ assert.equal(context.weekText(navigation.weekAnchor),context.weekText(new Date()
 assert.equal(navigation.savedScrollTop,null);assert.equal(navigation.savedScrollLeft,null);assert.equal(renders,3);
 navigation.viewMode='month';assert.ok(!toolbar().some(node=>node.cls==='lrp-calendar-viewing-week'));
 console.log('PASS: trimmed toolbar and previous/next week, ISO cross-year week, return-to-current-week button and month mode isolation');
+
+
+const weekView=new context.Calendar({},plugin);
+weekView.weekAnchor=new Date(2027,0,4,12);
+weekView.attachLrpCalendarDropTarget=()=>{};
+weekView.renderWeekCard=()=>{};
+let rendersWeek=0;
+let strip;
+weekView.render=()=>{
+  const root=new Node();
+  weekView.renderWeekContent(root,++rendersWeek);
+  strip=root.all().find(node=>node.cls.includes('lrp-week-strip-scroll'));
+  return strip;
+};
+weekView.render();
+assert.equal(strip.scrollLeft,2800);
+assert.equal(strip.children[0].children[14].attr['data-date'],'2027-01-04');
+strip.scrollLeft=4273;
+strip.onscroll();
+assert.equal(context.weekText(weekView.weekAnchor),'2027年第2周');
+weekView.savedScrollLeft=4273;
+weekView.savedScrollTop=54;
+weekView.render();
+assert.equal(strip.children[0].children[14].attr['data-date'],'2027-01-04');
+assert.equal(strip.scrollLeft,4273);
+assert.equal(strip.scrollTop,54);
+weekView.focusCurrentWeek();
+assert.equal(context.weekText(weekView.weekAnchor),context.weekText(new Date()));
+assert.equal(strip.scrollLeft,2800);
+assert.equal(strip.scrollTop,0);
+weekView.viewMode='month';
+const previousRenders=rendersWeek;
+weekView.focusCurrentWeek();
+assert.equal(rendersWeek,previousRenders);
+clearTimeout(weekView.weekStripTimer);
+let blur;
+const input={matches:()=>true,addEventListener:(type,listener)=>{assert.equal(type,'blur');blur=listener;}};
+weekView.viewMode='week';
+weekView.containerEl={ownerDocument:{activeElement:input},contains:element=>element===input,querySelector:()=>null};
+weekView.refreshCalendarData();
+weekView.refreshCalendarData();
+assert.equal(rendersWeek,previousRenders);
+weekView.containerEl.ownerDocument.activeElement=null;
+blur();
+queueMicrotask(()=>{
+  assert.equal(rendersWeek,previousRenders+1);
+  console.log('PASS: calendar refresh preserves the strip dates, scroll position and editing focus; re-entry returns to the current week');
+});

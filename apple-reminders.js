@@ -169,6 +169,7 @@ class LrpAppleRemindersSync {
     this.state.calendarId=response.calendarId || this.state.calendarId;
     this.state.shortCalendarId=response.shortCalendarId || this.state.shortCalendarId;
     const sent=new Map(rows.map(row=>[row.key,row]));
+    let currentRows;
     let updatedCount=0,createdCount=0,issues=[];
     for(const result of response.rows || []) {
       const row=sent.get(result.key);if(!row)continue;
@@ -177,13 +178,16 @@ class LrpAppleRemindersSync {
       const nextTitle=typeof result.title==='string' && result.title.trim() ? result.title.trim() : row.title;
       const nextDate=typeof result.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : row.date;
       const nextTime=typeof result.time==='string' && /^\d{2}:\d{2}$/.test(result.time) ? result.time : null;
-      const latest=getLrpAppleReminderRows(this.plugin,this.state).find(item=>item.key===row.key);
+      currentRows ??= new Map(getLrpAppleReminderRows(this.plugin,this.state).map(item=>[item.key,item]));
+      const latest=currentRows.get(row.key);
       if(getLrpAppleRowFingerprint(latest)!==getLrpAppleRowFingerprint(row)) {
         this.state.links[row.key]={reminderId:result.reminderId,completed:result.completed,title:nextTitle,date:nextDate,time:nextTime};
         this.again=true;continue;
       }
       const changed = row.completed!==result.completed || row.title!==nextTitle || row.date!==nextDate || (row.quickId && (row.time || null)!==nextTime);
       if(changed) {
+        // External edits can interleave with this write, so rebuild the lookup afterward.
+        currentRows = null;
         try {await this.applyRemoteUpdate(row,{completed:result.completed,title:nextTitle,date:nextDate,time:nextTime});updatedCount++;}
         catch(error) {issues.push(error.message);continue;}
       }

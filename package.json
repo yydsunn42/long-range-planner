@@ -1,6 +1,6 @@
 {
   "name": "long-range-planner",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Desktop Obsidian plugin for long-range project planning with project groups, weekly calendar binding, scoring & cost review, and optional macOS Apple Reminders sync.",
   "license": "MIT",

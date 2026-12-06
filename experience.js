@@ -67,6 +67,8 @@ function installLrpViewState(ViewClass,method,kind) {
     if(!plugin)return render.apply(this,args);
     const scope=this.plugin.settings.showAllProjects?'all':this.plugin.settings.activeProjectId;
     const locateTimelineWeek=kind==='timeline' && Boolean(this.lrpTimelineLocateCurrent || this.lrpTimelineState?.scope!==scope);
+    const locateCalendarWeek=kind==='calendar' && this.viewMode==='week';
+    const locateCalendarFlow=kind==='calendar' && this.viewMode==='flow' && Boolean(this.flowJump);
     const page=kind==='detail'?this.task?.id || 'empty':kind==='calendar'?`${this.viewMode}:${(this.viewMode==='month'?this.monthAnchor:this.weekAnchor)?.toISOString?.().slice(0,10) || ''}`:'';
     const key=`${kind}:${this.plugin.lrpEmbeddedScope?'embedded:':''}${scope}:${page}`;
     const states=plugin.lrpViewExperienceStates || (plugin.lrpViewExperienceStates=new Map());
@@ -81,7 +83,16 @@ function installLrpViewState(ViewClass,method,kind) {
     const restore=()=>{
       if(container.isConnected===false)return;
       if(generation!==this.lrpExperienceGeneration || this.lrpExperienceScopeKey!==key)return;
-      const restored=locateTimelineWeek && state ? {...state,scroll:state.scroll.map(row=>row.key.startsWith('.lrp-time-scroll|')?{...row,left:this.lrpTimelineState?.scroll || 0}:row)} : state;
+      let restored=state;
+      if(locateTimelineWeek && restored){
+        restored={...restored,scroll:restored.scroll.map(row=>row.key.startsWith('.lrp-time-scroll|')?{...row,left:this.lrpTimelineState?.scroll || 0}:row)};
+      }
+      if(locateCalendarWeek && restored){
+        restored={...restored,scroll:restored.scroll.filter(row=>!row.key.startsWith('.myday-week-scroll|'))};
+      }
+      if(locateCalendarFlow && restored){
+        restored={...restored,scroll:restored.scroll.filter(row=>row.key!=='root' && !row.key.startsWith('.myday-month-scroll|'))};
+      }
       restoreLrpViewState(container,restored);
     };
     const finished=()=>{

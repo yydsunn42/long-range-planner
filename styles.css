@@ -486,7 +486,6 @@
 /* ========================================================================= */
 
 .planner-task-completed {
-  text-decoration: none;
   opacity: 0.6;
 }
 
@@ -887,7 +886,6 @@
 }
 
 .planner-subtask-completed {
-  text-decoration: none;
   opacity: 0.6;
 }
 
@@ -2128,7 +2126,6 @@
 }
 
 .planner-board-checklist-completed {
-  text-decoration: none;
   opacity: 0.6;
 }
 
@@ -3375,7 +3372,6 @@
 }
 
 .dashboard-task-modal-completed {
-  text-decoration: none;
   opacity: 0.6;
 }
 
@@ -5485,13 +5481,13 @@ td.planner-rolled-up::after {
 }
 .planner-board-wrapper .planner-board-card {
   --lrp-board-card-text: #000;
-  border: 1px solid var(--lrp-board-column-edge);
+  border: 1px solid color-mix(in srgb, var(--lrp-board-column-color) 66%, var(--background-primary));
   border-radius: 10px;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--lrp-board-column-color) 8%, transparent);
 }
 .theme-dark .planner-board-wrapper .planner-board-card { --lrp-board-card-text: #f0eff2; }
 .planner-board-wrapper .planner-board-card:hover {
-  border-color: color-mix(in srgb, var(--lrp-board-column-color) 52%, var(--background-primary));
+  border-color: color-mix(in srgb, var(--lrp-board-column-color) 84%, var(--background-primary));
   box-shadow: 0 2px 6px color-mix(in srgb, var(--lrp-board-column-color) 16%, transparent);
   transform: none;
 }
@@ -6213,6 +6209,22 @@ button.lrp-score-metric:hover { filter: brightness(.97); }
   font-weight: 700;
 }
 .lrp-preview-context-title { min-width: 0; overflow-wrap: anywhere; }
+
+/* Strike only the finished task names, leaving dates and scores readable. */
+.planner-title-inner .planner-task-completed,
+.planner-board-card-title.planner-task-completed,
+.planner-board-checklist-label.planner-board-checklist-completed,
+.planner-subtask-title.planner-subtask-completed,
+.dashboard-task-modal-title.dashboard-task-modal-completed,
+.lrp-preview-context-row:has(.lrp-preview-context-state.is-complete) > .lrp-preview-context-title,
+.lrp-task-editor .lrp-dispatch-subtask.is-done input[type="text"] {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: currentColor;
+}
+.lrp-preview-context-row:has(.lrp-preview-context-state.is-complete) > .lrp-preview-context-title {
+  opacity: 0.6;
+}
 .lrp-preview-parent-progress { margin: 12px 0 16px; }
 
 .lrp-task-preview .lrp-preview-relation { font-size: 15px; font-weight: 600; }
@@ -9367,6 +9379,7 @@ button.lrp-month-milestone-row:hover {
 /* Weekly calendar: seven compact lanes under one date strip. */
 .myday-week-scroll {
   padding: 12px 12px 24px;
+  overscroll-behavior-x: contain;
 }
 .myday-week-scroll .myday-week-columns {
   grid-template-columns: repeat(7, minmax(166px, 1fr));
@@ -10059,3 +10072,133 @@ button.lrp-month-milestone-row:hover {
   margin-block-start: 14px;
 }
 .lrp-dispatch-delete-modal .lrp-dispatch-delete-actions button { min-height: 30px; height: auto; }
+
+/* === 2026-12-03 Continuous Week Strip, Board Panel Halo & Single-Row Card Footer === */
+
+/* 1. Continuous multi-week horizontal strip: exact 7-column viewport width + native trackpad inertia */
+.myday-week-scroll.lrp-week-strip-scroll {
+  container-type: inline-size;
+  margin-inline: 12px;
+  padding: 12px 0 24px !important;
+  overflow-x: auto;
+  overflow-y: auto;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  overscroll-behavior-x: contain;
+}
+.myday-week-scroll .myday-week-columns.lrp-week-strip-columns {
+  display: grid;
+  grid-template-columns: none !important;
+  grid-auto-flow: column;
+  grid-auto-columns: max(140px, calc((100cqw - 60px) / 7));
+  align-items: start;
+  gap: 10px;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col.is-week-start {
+  position: relative;
+}
+.planner-myday-wrapper .myday-week-scroll .myday-week-col.is-week-start::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 1.5px;
+  background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+  border-radius: 2px;
+}
+
+/* 2. Board view: glowing column-colored border on each Week column ("第1周/第2周/第3周"); inner cards flat until hover */
+.planner-board-wrapper .planner-board-column {
+  --lrp-col-hue: var(--lrp-board-column-color, var(--lrp-bucket-color, var(--interactive-accent)));
+  border: 1.5px solid color-mix(in srgb, var(--lrp-col-hue) 62%, var(--background-primary)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lrp-col-hue) 16%, transparent),
+    0 4px 14px color-mix(in srgb, var(--lrp-col-hue) 12%, transparent) !important;
+}
+.planner-board-wrapper .planner-board-card {
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent) !important;
+  box-shadow: none !important;
+  transform: none;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.planner-board-wrapper .planner-board-card:is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--lrp-col-hue, var(--interactive-accent)) 68%, var(--background-primary)) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--lrp-col-hue, var(--interactive-accent)) 18%, transparent),
+    0 1px 3px rgba(34, 24, 58, 0.06) !important;
+}
+
+/* 3. Board task card footer: always strictly one row (date + subtask count + score), no link icon */
+.planner-board-wrapper .planner-board-card-footer {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.planner-board-wrapper .planner-board-card-footer > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.planner-board-wrapper .planner-board-card-footer .planner-board-card-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  min-width: 0;
+}
+.planner-board-wrapper .planner-board-card-footer .planner-board-card-subtasks {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.planner-board-wrapper .planner-board-card-footer .lrp-task-score-slot {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+}
+.planner-board-wrapper .planner-board-card-footer .lrp-task-score-slot button {
+  font-size: 12px;
+  padding: 2px 7px;
+  min-height: 24px;
+  height: 24px;
+}
+@container (max-width: 225px) {
+  .planner-board-wrapper .planner-board-card-footer {
+    gap: 3px;
+  }
+  .planner-board-wrapper .planner-board-card-footer .planner-board-card-date,
+  .planner-board-wrapper .planner-board-card-footer .planner-board-card-subtasks,
+  .planner-board-wrapper .planner-board-card-footer .lrp-task-score-slot button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}
+
+/* 4. Unify ALL status pills across Flow, Month, Week & Table to vivid solid-pill style (matching 图 4) */
+:is(.myday-week-scroll, .lrp-flow-list, .lrp-month-day-items) .lrp-card-status-pill {
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.15 !important;
+  background: #6b7280 !important;
+  color: #ffffff !important;
+}
+:is(.myday-week-scroll, .lrp-flow-list, .lrp-month-day-items) .lrp-card-status-pill.is-status-in-progress {
+  background: #1a88f5 !important;
+  color: #ffffff !important;
+}
+:is(.myday-week-scroll, .lrp-flow-list, .lrp-month-day-items) .lrp-card-status-pill.is-status-completed {
+  background: #37a461 !important;
+  color: #ffffff !important;
+}
+:is(.myday-week-scroll, .lrp-flow-list, .lrp-month-day-items) .lrp-card-status-pill.is-status-overdue {
+  background: #dc4558 !important;
+  color: #ffffff !important;
+}
+:is(.myday-week-scroll, .lrp-flow-list, .lrp-month-day-items) .lrp-card-status-pill.is-status-blocked {
+  background: #e08a1e !important;
+  color: #ffffff !important;
+}

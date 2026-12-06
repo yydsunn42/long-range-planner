@@ -28,19 +28,30 @@ function renderLrpCalendarLabel(view, parent, item, titleClass) {
     return title;
 }
 
-function getLrpCalendarDispatchEntries(view,date,includeCompleted = false) {
+function indexLrpCalendarDispatchEntries(view, dates) {
+    const byDate = new Map();
     const store = view.plugin.lrpDispatch;
-    if (!store) return [];
+    if (!store) return byDate;
+    const allowedDates = new Set(dates);
     const search = view.currentFilters.search.trim().toLowerCase();
-    return ["quick","ai"].flatMap(kind=>store.rows[kind].flatMap(row=>{
-        const done = kind==="quick" ? Boolean(row.completed) : row.status==="done";
-        const matches = row.scheduledDate===date && (includeCompleted || view.currentFilters.showCompleted || !done)
-            && (!search || row.title.toLowerCase().includes(search));
-        return matches ? [{kind,row,done}] : [];
-    })).sort((a,b)=>Number(a.done)-Number(b.done));
+    for (const kind of ["quick", "ai"]) {
+        for (const row of store.rows[kind]) {
+            const date = row.scheduledDate;
+            if (!allowedDates.has(date) || (search && !row.title.toLowerCase().includes(search))) continue;
+            if (!byDate.has(date)) byDate.set(date, []);
+            const done = kind === "quick" ? Boolean(row.completed) : row.status === "done";
+            byDate.get(date).push({kind,row,done});
+        }
+    }
+    for (const rows of byDate.values()) rows.sort((a,b)=>Number(a.done)-Number(b.done));
+    return byDate;
 }
 
-function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag = false,completedSink = null) {
+function getVisibleLrpCalendarDispatchEntries(view, entries) {
+    return view.currentFilters.showCompleted ? entries : entries.filter(entry=>!entry.done);
+}
+
+function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag = false,completedSink = null,entries = []) {
     const store = view.plugin.lrpDispatch;
     if (!store) return;
     const drafts = view.calendarQuickDrafts ||= new Map();
@@ -71,7 +82,7 @@ function renderLrpCalendarDispatch(view,parent,date,addHost,openDetail,flowDrag 
     };
     if (addHost) lrpDispatchButton(addHost,"+","为 " + date + " 新增轻待办",()=>openInput(true),"lrp-dispatch-add lrp-calendar-add");
     if (drafts.has(date)) openInput(false);
-    for (const {kind,row,done} of getLrpCalendarDispatchEntries(view,date)) {
+    for (const {kind,row,done} of getVisibleLrpCalendarDispatchEntries(view,entries)) {
         const host = (done && completedSink) ? completedSink : getSection();
         const line = renderLrpDispatchItem(host,view.plugin,kind,row,null,
             openDetail ? anchor=>openDetail(kind,row,anchor) : null);
@@ -261,8 +272,9 @@ function renderLrpFlow(view, wrapper, renderVersion) {
     const week = getWeekDates(view.weekAnchor);
     const firstShown = lrpShiftDate(week[0],-2);
     const days = Array.from({length:9},(_,index)=>lrpShiftDate(firstShown,index));
+    const dispatchByDate = indexLrpCalendarDispatchEntries(view, days.map(toDateStr));
     const records = wrapper.createDiv("lrp-calendar-flow");
-    const panel = view.flowPanel || records.createEl("aside",{cls:"lrp-flow-detail",attr:{"aria-label":"详情与编辑"}});
+    const panel = view.flowPanel || records.createEl("aside",{cls:"lrp-flow-detail"});
     const markSelected = () => {
         const selection = view.flowSelection;
         const key = selection && selection.kind + ":" + selection.id;
@@ -337,7 +349,7 @@ function renderLrpFlow(view, wrapper, renderVersion) {
         view.attachLrpCalendarDropTarget(section,key);
         bindLrpFlowDrop(view,section,key);
         const doneSink = section.createDiv("lrp-completed-sink");
-        renderLrpCalendarDispatch(view,section,key,heading,openDetail,true,doneSink);
+        renderLrpCalendarDispatch(view,section,key,heading,openDetail,true,doneSink,dispatchByDate.get(key));
         const items = map.get(key) || view.getTasksForDate(key);
         const tasks = section.createDiv("lrp-flow-project-items");
         const flowSorted = sortTasks(view.applyFilters(items));
@@ -451,6 +463,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
     const month = view.monthAnchor.getMonth();
     const today = getTodayDate$1();
     const map = view.getMonthTaskMap();
+    const dispatchByDate = indexLrpCalendarDispatchEntries(view, map.keys());
     const first = getWeekDates(new Date(year,month,1))[0];
     const last = getWeekDates(new Date(year,month+1,0))[6];
     const selected = view.monthSelection && map.has(view.monthSelection) ? view.monthSelection :
@@ -470,7 +483,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
         dayPanel.empty();
         const heading = dayPanel.createDiv("lrp-month-day-header");
         const dateValue = new Date(date + "T12:00:00");
-        const dispatchEntries = getLrpCalendarDispatchEntries(view,date,true);
+        const dispatchEntries = dispatchByDate.get(date) || [];
         const allProjects = view.applyFilters(map.get(date) || [], true);
         const totalCount = dispatchEntries.length + allProjects.length;
         const doneCount = dispatchEntries.filter(e=>e.done).length + allProjects.filter(item=>getLrpTaskState(view.plugin,item.task).done).length;
@@ -503,12 +516,12 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             };
         }
         const items = dayPanel.createDiv("lrp-month-day-items");
-        const visibleDispatch = getLrpCalendarDispatchEntries(view,date);
+        const visibleDispatch = getVisibleLrpCalendarDispatchEntries(view,dispatchEntries);
         const visibleProject = view.applyFilters(map.get(date) || []);
         const dispatchSlot = items.createDiv("lrp-month-dispatch-group");
         if (visibleDispatch.length) dispatchSlot.createDiv({text:"轻待办 · AI",cls:"lrp-month-section-label"});
         const dispatchListHost = dispatchSlot.createDiv("lrp-month-dispatch-list");
-        renderLrpCalendarDispatch(view,dispatchListHost,date,heading);
+        renderLrpCalendarDispatch(view,dispatchListHost,date,heading,null,false,null,dispatchEntries);
         if (visibleProject.length) {
             const projectWrap = items.createDiv("lrp-month-project-wrap");
             if (visibleDispatch.length) projectWrap.createDiv({text:"长期项目",cls:"lrp-month-section-label"});
@@ -533,6 +546,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             lrpDispatchButton(grid,lrpWeekCode(date),"打开 " + formatLrpWeek(date),()=>{
                 view.viewMode="week";
                 view.weekAnchor=new Date(date);
+                view.weekRecenter=true;
                 view.savedScrollTop=0;
                 view.savedScrollLeft=0;
                 view.render();
@@ -554,7 +568,7 @@ function renderLrpMonthStarMap(view,wrapper,renderVersion) {
             }
             return {done:isDone,color,important};
         });
-        const other = getLrpCalendarDispatchEntries(view,key,true).map(({kind,row,done})=>({
+        const other = (dispatchByDate.get(key) || []).map(({kind,row,done})=>({
             done,color:{codex:"#2e66c2",antigravity:"#d4941a"}[kind==="ai" ? row.assignee : ""] || "#b4a3bf",
         }));
         const markers = [...project,...other];
