@@ -156,13 +156,15 @@ class LrpAppleRemindersSync {
     this.status='正在同步…';
     await this.plugin.lrpDispatch?.refresh();
     const rows=getLrpAppleReminderRows(this.plugin,this.state);
+    const pruneOrphans=Boolean(this.plugin.taskStore?.loaded) && !this.plugin.lrpDispatch?.errors?.quick && !this.plugin.lrpDispatch?.errors?.ai;
     const shortListName=`long-range-planner · 轻待办与AI · ${this.state.namespace.slice(0,6)}`;
     const response=await this.invoke({action:'sync',namespace:this.state.namespace,
       listName:`long-range-planner · ${this.plugin.app.vault.getName()} · ${this.state.namespace.slice(0,6)}`,
       calendarId:this.state.calendarId || null,
       shortListName,
       shortCalendarId:this.state.shortCalendarId || null,
-      rows});
+      rows,
+      pruneOrphans});
     if(this.stopped)return;
     await this.plugin.lrpDispatch?.refresh();
     if(this.stopped)return;
@@ -196,6 +198,7 @@ class LrpAppleRemindersSync {
 
     // Import newly created Apple reminders as Obsidian quick todos and claim them with markers
     const createdList=response.created || [];
+    const importedKeys=new Set();
     if(createdList.length && this.plugin.lrpDispatch && !this.plugin.lrpDispatch.errors.quick) {
       const claims=[];
       for(const item of createdList) {
@@ -209,6 +212,7 @@ class LrpAppleRemindersSync {
           const key=JSON.stringify(["quick-todo",newId]);
           claims.push({key,reminderId:item.reminderId});
           this.state.links[key]={reminderId:item.reminderId,completed,title,date:scheduledDate,time:reminderTime};
+          importedKeys.add(key);
           createdCount++;
         } catch(error) {
           issues.push(`导入新建待办失败：${error.message}`);
@@ -224,10 +228,17 @@ class LrpAppleRemindersSync {
       }
     }
 
+    if(pruneOrphans) {
+      for(const k of Object.keys(this.state.links)) {
+        if(!sent.has(k) && !importedKeys.has(k)) delete this.state.links[k];
+      }
+    }
+
     await this.saveState();
     const parts=[`已同步 ${rows.length} 项`];
     if(updatedCount)parts.push(`回传 ${updatedCount} 项修改`);
     if(createdCount)parts.push(`导入 ${createdCount} 项新建轻待办`);
+    if((response.deleted || []).length)parts.push(`清理 ${response.deleted.length} 项已删除旧待办`);
     this.status=issues.length ? `已同步，${issues.length} 项需处理：${issues[0]}` : parts.join(' · ');
     this.lastSync=new Date().toLocaleTimeString();
   }

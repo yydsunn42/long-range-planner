@@ -10075,7 +10075,7 @@ button.lrp-month-milestone-row:hover {
 
 /* === 2026-12-03 Continuous Week Strip, Board Panel Halo & Single-Row Card Footer === */
 
-/* 1. Continuous multi-week horizontal strip: exact 7-column viewport width + native trackpad inertia */
+/* Size the date columns for the full window; the pane clips the strip when sidebars open. */
 .myday-week-scroll.lrp-week-strip-scroll {
   container-type: inline-size;
   margin-inline: 12px;
@@ -10090,7 +10090,7 @@ button.lrp-month-milestone-row:hover {
   display: grid;
   grid-template-columns: none !important;
   grid-auto-flow: column;
-  grid-auto-columns: max(140px, calc((100cqw - 60px) / 7));
+  grid-auto-columns: max(140px, calc((100vw - 136px) / 7));
   align-items: start;
   gap: 10px;
 }

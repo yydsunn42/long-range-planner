@@ -21,6 +21,7 @@ info = {
     'LSMinimumSystemVersion': '14.0',
     'LSUIElement': True,
     'NSRemindersFullAccessUsageDescription': '将有日期的项目任务和轻待办同步到提醒事项，并双向同步完成状态。不会导入其他待办。',
+    'NSCalendarsFullAccessUsageDescription': '读取并双向同步苹果日历中的日程时间块与彩色分类到安卓日序，用于统计与跨端编辑。',
 }
 (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
 # The installed default SDK is newer than this machine's Swift 6.3 compiler.

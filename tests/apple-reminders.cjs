@@ -138,5 +138,26 @@ async function test() {
   assert.ok(source.includes('renderLrpAppleRemindersSettings(containerEl,this.plugin)'));
   assert.ok(source.includes('(this.plugin.lrpRootPlugin || this.plugin).lrpAppleSync?.schedule()'));
   console.log('PASS: settings and all task-file writers use the shared sync service; embedded source matches');
+
+  // Verify pruneOrphans prunes deleted link entries when store is loaded without dispatch errors,
+  // and safely skips pruning when dispatch reports read errors.
+  f=fixture();rows=api.getLrpAppleReminderRows(f.plugin,f.sync.state);
+  const orphanKey='["p1","deleted-task","deleted-sub"]';
+  f.sync.state.links[orphanKey]={reminderId:'orphan-rem',completed:false};
+  let seenPruneFlag=null;
+  f.sync.invoke=async req=>{
+    seenPruneFlag=req.pruneOrphans;
+    return {calendarId:'apple-list',rows:req.rows.map(r=>({key:r.key,reminderId:'apple-'+r.key,completed:r.completed})),deleted:['orphan-rem']};
+  };
+  await f.sync.synchronize();
+  assert.equal(seenPruneFlag,true);
+  assert.equal(f.sync.state.links[orphanKey],undefined);
+
+  f.sync.state.links[orphanKey]={reminderId:'orphan-rem',completed:false};
+  f.plugin.lrpDispatch={errors:{quick:'读取失败'},refresh:async()=>{},rows:{quick:[],ai:[]}};
+  await f.sync.synchronize();
+  assert.equal(seenPruneFlag,false);
+  assert.equal(f.sync.state.links[orphanKey].reminderId,'orphan-rem');
+  console.log('PASS: pruneOrphans cleans stale links when healthy and preserves links on read errors');
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

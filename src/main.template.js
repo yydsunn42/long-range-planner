@@ -68,6 +68,7 @@ class ProjectPlannerSettingTab extends obsidian.PluginSettingTab {
             cls: "planner-version-badge"
         });
         renderLrpAppleRemindersSettings(containerEl,this.plugin);
+        renderLrpJianguoyunSettings(containerEl,this.plugin);
         // Add link to releases/changelog
         const changelogLink = versionEl.createEl("a", {
             text: lrpText("Changelog"),
@@ -9525,6 +9526,7 @@ class TaskStore {
         const data = { version: 1, projectId, tasks };
         await adapter.write(filePath, JSON.stringify(data, null, 2));
         (this.plugin.lrpRootPlugin || this.plugin).lrpAppleSync?.schedule();
+        (this.plugin.lrpRootPlugin || this.plugin).lrpJianguoyunSync?.schedule();
         } finally {writing[projectId]--;}
     }
     /**
@@ -11301,6 +11303,17 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
         this.lrpAppleSync = new LrpAppleRemindersSync(this);
         try { await this.lrpAppleSync.initialize(); }
         catch(error) { this.lrpAppleSync.status=error.message; console.error("Apple sync initialization:",error.message); }
+        this.lrpJianguoyunSync = new LrpJianguoyunSync(this);
+        try { await this.lrpJianguoyunSync.initialize(); }
+        catch(error) { this.lrpJianguoyunSync.status=error.message; console.error("Jianguoyun sync initialization:",error.message); }
+        this.addCommand({
+            id: "lrp-jianguoyun-sync-now",
+            name: "坚果云双向同步（日序安卓端）",
+            callback: async () => {
+                const res = await this.lrpJianguoyunSync?.run(true);
+                if (res?.message) new obsidian.Notice(res.message);
+            },
+        });
         // Initialize task sync system
         this.taskSync = new TaskSync(this.app, this);
         // Initialize daily note task scanner
@@ -11716,6 +11729,8 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
     // Cleanup
     // ---------------------------------------------------------------------------
     onunload() {
+        this.lrpJianguoyunSync?.stop();
+        this.lrpAppleSync?.stop();
         this.lrpScoringUnloaded=true;
         this.lrpScoreQueue=[];
         this.lrpActiveScoreModal?.close();
@@ -11773,6 +11788,8 @@ class ProjectPlannerPlugin extends obsidian.Plugin {
 /* @include dispatch.js */
 
 /* @include calendar-dispatch.js */
+
+/* @include jianguoyun-sync.js */
 
 module.exports = ProjectPlannerPlugin;
 //# sourceMappingURL=main.js.map

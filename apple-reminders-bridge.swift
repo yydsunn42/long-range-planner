@@ -22,6 +22,14 @@ struct ClaimRow: Decodable {
     let key: String
     let reminderId: String
 }
+struct AppleEventMutation: Decodable {
+    let appleEventId: String?
+    let appleCalendarId: String?
+    let title: String?
+    let start: String?
+    let end: String?
+    let notes: String?
+}
 struct Request: Decodable {
     let action: String
     let namespace: String?
@@ -32,6 +40,11 @@ struct Request: Decodable {
     let rows: [SyncRow]?
     let deletions: [DeleteRow]?
     let claims: [ClaimRow]?
+    let daysBack: Int?
+    let daysForward: Int?
+    let linkedEventIds: [String]?
+    let pruneOrphans: Bool?
+    let eventPayload: AppleEventMutation?
 }
 struct DeleteRow: Decodable { let key: String; let reminderId: String; let keepReminderId: String? }
 struct ReminderInventory: Encodable {
@@ -60,6 +73,25 @@ struct CreatedReminder: Encodable {
     let completed: Bool
     let notes: String?
 }
+struct AppleCalendarCategoryOut: Encodable {
+    let id: String
+    let title: String
+    let color: String
+    let appleCalendarId: String
+    let writable: Bool
+}
+struct AppleCalendarEventOut: Encodable {
+    let id: String
+    let title: String
+    let start: String
+    let end: String
+    let notes: String
+    let categoryId: String
+    let color: String
+    let appleEventId: String
+    let appleCalendarId: String
+    let allDay: Bool
+}
 struct Response: Encodable {
     var ok = true
     var error: String? = nil
@@ -70,6 +102,11 @@ struct Response: Encodable {
     var claimed: [String]? = nil
     var deleted: [String]? = nil
     var inventory: [CalendarInventory]? = nil
+    var categories: [AppleCalendarCategoryOut]? = nil
+    var missingLinkedEventIds: [String]? = nil
+    var events: [AppleCalendarEventOut]? = nil
+    var appleEventId: String? = nil
+    var appleCalendarId: String? = nil
 }
 struct BridgeError: LocalizedError {
     let message: String
@@ -112,6 +149,15 @@ final class BridgeDelegate: NSObject, NSApplicationDelegate {
             } else if request.action == "inspect" {
                 guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { throw BridgeError(message: "请先重新连接并授权提醒事项。") }
                 response = try await inspect(request)
+            } else if request.action == "calendarExport" {
+                try await authorizeCalendar()
+                response = try exportAppleCalendars(request)
+            } else if request.action == "calendarUpsert" {
+                try await authorizeCalendar()
+                response = try upsertAppleEvent(request)
+            } else if request.action == "calendarDelete" {
+                try await authorizeCalendar()
+                response = try deleteAppleEvent(request)
             } else { throw BridgeError(message: "不支持的操作") }
         } catch { response = Response(ok: false, error: error.localizedDescription) }
         do { try JSONEncoder().encode(response).write(to: output, options: .atomic) }
@@ -124,6 +170,134 @@ final class BridgeDelegate: NSObject, NSApplicationDelegate {
         guard try await store.requestFullAccessToReminders() else {
             throw BridgeError(message: "未获得提醒事项权限。可在系统设置 → 隐私与安全性 → 提醒事项中允许 Long Range Planner 提醒事项连接。")
         }
+    }
+    func authorizeCalendar() async throws {
+        if EKEventStore.authorizationStatus(for: .event) == .fullAccess { return }
+        NSApp.activate(ignoringOtherApps: true)
+        guard try await store.requestFullAccessToEvents() else {
+            throw BridgeError(message: "未获得苹果日历权限。可在系统设置 → 隐私与安全性 → 日历中允许 Long Range Planner 提醒事项连接。")
+        }
+    }
+    func cgColorToHex(_ cg: CGColor?) -> String {
+        guard let cg, let ns = NSColor(cgColor: cg)?.usingColorSpace(.sRGB) else { return "#4770C1" }
+        let r = Int(round(ns.redComponent * 255.0))
+        let g = Int(round(ns.greenComponent * 255.0))
+        let b = Int(round(ns.blueComponent * 255.0))
+        return String(format: "#%02X%02X%02X", max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
+    }
+    func formatIsoDateTime(_ date: Date) -> String {
+        let fmt = ISO8601DateFormatter()
+        fmt.timeZone = TimeZone.current
+        fmt.formatOptions = [.withInternetDateTime]
+        return fmt.string(from: date)
+    }
+    func parseIsoDateTime(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = iso.date(from: raw) { return d }
+        iso.formatOptions = [.withInternetDateTime]
+        if let d = iso.date(from: raw) { return d }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = TimeZone.current
+        for pattern in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"] {
+            df.dateFormat = pattern
+            if let d = df.date(from: String(raw.prefix(pattern.count))) { return d }
+        }
+        return nil
+    }
+    func exportAppleCalendars(_ request: Request) throws -> Response {
+        let allCals = store.calendars(for: .event).filter {
+            $0.type != .subscription && $0.type != .birthday
+        }
+        var categories: [AppleCalendarCategoryOut] = []
+        var calColorMap: [String: String] = [:]
+        for cal in allCals {
+            let hex = cgColorToHex(cal.cgColor)
+            calColorMap[cal.calendarIdentifier] = hex
+            categories.append(AppleCalendarCategoryOut(
+                id: "apple-cal-\(cal.calendarIdentifier)",
+                title: cal.title,
+                color: hex,
+                appleCalendarId: cal.calendarIdentifier,
+                writable: cal.allowsContentModifications
+            ))
+        }
+        let back = max(7, min(180, request.daysBack ?? 60))
+        let forward = max(7, min(180, request.daysForward ?? 30))
+        let now = Date()
+        let startDate = Calendar.current.date(byAdding: .day, value: -back, to: now) ?? now.addingTimeInterval(-60 * 86400)
+        let endDate = Calendar.current.date(byAdding: .day, value: forward, to: now) ?? now.addingTimeInterval(30 * 86400)
+        let pred = store.predicateForEvents(withStart: startDate, end: endDate, calendars: allCals)
+        let fetched = store.events(matching: pred)
+        var eventsOut: [AppleCalendarEventOut] = []
+        for ev in fetched {
+            if ev.isAllDay { continue }
+            guard let evId = ev.eventIdentifier, let start = ev.startDate, let end = ev.endDate else { continue }
+            if end <= start { continue }
+            let calId = ev.calendar.calendarIdentifier
+            let hex = calColorMap[calId] ?? cgColorToHex(ev.calendar.cgColor)
+            let eventWireId = if ev.hasRecurrenceRules {
+                "apple-ev-\(evId)-\(Int((ev.occurrenceDate ?? start).timeIntervalSince1970))"
+            } else {
+                "apple-ev-\(evId)"
+            }
+            eventsOut.append(AppleCalendarEventOut(
+                id: eventWireId,
+                title: (ev.title ?? "").isEmpty ? "未命名事件" : (ev.title ?? ""),
+                start: formatIsoDateTime(start),
+                end: formatIsoDateTime(end),
+                notes: ev.notes ?? "",
+                categoryId: "apple-cal-\(calId)",
+                color: hex,
+                appleEventId: evId,
+                appleCalendarId: calId,
+                allDay: false
+            ))
+        }
+        let visibleIds = Set(eventsOut.map { $0.appleEventId })
+        let missing = Set(request.linkedEventIds ?? []).filter {
+            !visibleIds.contains($0) && store.event(withIdentifier: $0) == nil
+        }
+        return Response(categories: categories, missingLinkedEventIds: Array(missing), events: eventsOut)
+    }
+    func upsertAppleEvent(_ request: Request) throws -> Response {
+        guard let payload = request.eventPayload else { throw BridgeError(message: "缺少事件参数") }
+        guard let start = parseIsoDateTime(payload.start), let end = parseIsoDateTime(payload.end), end > start else {
+            throw BridgeError(message: "事件起止时间无效")
+        }
+        let targetCal: EKCalendar
+        if let cid = payload.appleCalendarId, let found = store.calendar(withIdentifier: cid), found.allowsContentModifications {
+            targetCal = found
+        } else if let def = store.defaultCalendarForNewEvents, def.allowsContentModifications {
+            targetCal = def
+        } else if let anyW = store.calendars(for: .event).first(where: { $0.allowsContentModifications }) {
+            targetCal = anyW
+        } else {
+            throw BridgeError(message: "未找到可写的苹果日历")
+        }
+        let ev: EKEvent
+        if let eid = payload.appleEventId, let existing = store.event(withIdentifier: eid) {
+            ev = existing
+        } else {
+            ev = EKEvent(eventStore: store)
+        }
+        ev.calendar = targetCal
+        ev.title = (payload.title ?? "").isEmpty ? "未命名事件" : payload.title
+        ev.startDate = start
+        ev.endDate = end
+        ev.notes = payload.notes
+        ev.isAllDay = false
+        try store.save(ev, span: .thisEvent, commit: true)
+        return Response(appleEventId: ev.eventIdentifier, appleCalendarId: targetCal.calendarIdentifier)
+    }
+    func deleteAppleEvent(_ request: Request) throws -> Response {
+        guard let eid = request.eventPayload?.appleEventId, !eid.isEmpty else { return Response() }
+        if let existing = store.event(withIdentifier: eid) {
+            try store.remove(existing, span: .thisEvent, commit: true)
+        }
+        return Response()
     }
     func reminderIDs(in calendar: EKCalendar) async throws -> [String] {
         try await withCheckedThrowingContinuation { continuation in
@@ -295,6 +469,7 @@ final class BridgeDelegate: NSObject, NSApplicationDelegate {
 
         var results: [RowResult] = []
         var seenMarkers = Set<String>()
+        var activeReminderIds = Set<String>()
         for row in rows {
             do {
                 let isShort = (row.bucket == "short")
@@ -373,14 +548,30 @@ final class BridgeDelegate: NSObject, NSApplicationDelegate {
                 }
                 if reminder.isCompleted != completion { reminder.isCompleted = completion; changed = true }
                 if changed { try store.save(reminder, commit: true) }
+                activeReminderIds.insert(reminder.calendarItemIdentifier)
                 results.append(RowResult(key: row.key, reminderId: reminder.calendarItemIdentifier, completed: completion, title: finalTitle, date: finalDate, time: finalTime))
             } catch {
                 results.append(RowResult(key: row.key, error: error.localizedDescription))
             }
         }
 
-        // Collect Apple-side newly created reminders (no lrp-planner-reminder marker) in either synced list -> import as Obsidian quick-todo
         let markerPrefix = "lrp-planner-reminder://\(namespace.lowercased())/"
+        var prunedIds: [String] = []
+        if request.pruneOrphans == true {
+            for reminder in existing {
+                let urlStr = reminder.url?.absoluteString ?? ""
+                guard urlStr.hasPrefix(markerPrefix) else { continue }
+                if seenMarkers.contains(urlStr) || activeReminderIds.contains(reminder.calendarItemIdentifier) { continue }
+                do {
+                    try store.remove(reminder, commit: true)
+                    prunedIds.append(reminder.calendarItemIdentifier)
+                } catch {
+                    // 单个删除失败不影响其余同步
+                }
+            }
+        }
+
+        // Collect Apple-side newly created reminders (no lrp-planner-reminder marker) in either synced list -> import as Obsidian quick-todo
         var created: [CreatedReminder] = []
         for reminder in existing {
             let urlStr = reminder.url?.absoluteString ?? ""
@@ -398,7 +589,7 @@ final class BridgeDelegate: NSObject, NSApplicationDelegate {
             ))
         }
 
-        return Response(calendarId: projectCalendar.calendarIdentifier, shortCalendarId: shortCalendar.calendarIdentifier, rows: results, created: created)
+        return Response(calendarId: projectCalendar.calendarIdentifier, shortCalendarId: shortCalendar.calendarIdentifier, rows: results, created: created, deleted: prunedIds.isEmpty ? nil : prunedIds)
     }
 }
 
